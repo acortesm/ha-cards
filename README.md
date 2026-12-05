@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo.png" width="160" alt="Roborock Cleaning Card">
+</p>
+
 # Roborock Cleaning Card
 
 [English](README.md) | [Español](README.es.md)
@@ -19,6 +23,8 @@ A Lovelace card for Home Assistant to clean **Roborock rooms picked from your Ho
 
 ![Per-room presets](images/card-per-room-en.png)
 
+![Light theme](images/card-en-light.png)
+
 - English and Spanish.
 
 ## Requirements
@@ -30,20 +36,32 @@ A Lovelace card for Home Assistant to clean **Roborock rooms picked from your Ho
 
 ### HACS (recommended)
 
-1. In Home Assistant open **HACS**.
-2. Three dots (top right) > **Custom repositories**.
-3. Repository: `https://github.com/acortesm/roborock-cleaning-card`. Type: **Dashboard**. Click **Add**.
-4. Search for **Roborock Cleaning Card** in HACS and click **Download**.
+1. In Home Assistant open **HACS** (its store is called **Marketplace**).
+2. Open the three dots menu (top right) > **Custom repositories** (in some HACS versions the entry is called **Add from a GitHub link**).
+3. Repository: `https://github.com/acortesm/ha-cards`. Type (category): **Dashboard**. Click **Add**.
+4. Search for **Roborock Cleaning Card** in the HACS **Marketplace** (the HACS store) and click **Download**.
 5. Reload the browser (Ctrl+F5). HACS adds the dashboard resource for you. If it does not, add it by hand (see below).
 
-Updates then show up in HACS whenever you publish a new release.
+When a new release is published (a new tag such as v1.0.4), HACS detects it and Home Assistant shows it under **Settings > Updates**. Press **Update**, then reload the browser (Ctrl+F5).
 
 ### Manual
 
-1. Download `roborock-cleaning-card.js` from the [latest release](https://github.com/acortesm/roborock-cleaning-card/releases/latest).
-2. Copy it to `/config/www/roborock-cleaning-card.js`.
-3. **Settings > Dashboards > three dots > Resources** (turn on Advanced mode in your profile if you do not see it). Add the URL `/local/roborock-cleaning-card.js` as a **JavaScript module**.
+1. Download `ha-cards.js` from the [latest release](https://github.com/acortesm/ha-cards/releases/latest).
+2. Copy it to `/config/www/ha-cards.js`.
+3. **Settings > Dashboards > three dots > Resources** (turn on Advanced mode in your profile if you do not see it). Add the URL `/local/ha-cards.js` as a **JavaScript module**.
 4. Reload the browser (Ctrl+F5).
+
+## Match Home Assistant Areas to your Roborock rooms
+
+The card shows one tile per Home Assistant **Area** that is linked to a room of your robot. For the rooms to match the ones in the Roborock app, do this once:
+
+1. **Check the room names in the Roborock app** (the rooms of your map, for example Living room, Kitchen, Bedroom).
+2. **Create one Area per room** in Home Assistant: **Settings > Areas, labels & zones > Create area**. Use the same names as in the Roborock app so you can tell them apart. You can also pick an icon for each Area; the card shows it on the tile.
+3. **Link each room to its Area**: **Settings > Devices & services > Roborock**, open your vacuum, click the vacuum entity, then the gear icon (Settings) and **Map vacuum segments to areas**. For every room that the Roborock app has on the map, choose the Area with the same name.
+4. Save. Rooms without an Area do not appear in the card, and every room needs its own Area.
+5. Reload the card (Ctrl+F5). The tiles now match the rooms in the Roborock app, and the names and icons come from the Areas.
+
+If you rename or redraw rooms in the Roborock app, repeat step 3. The Area name is only a label; the link between the Area and the room is what you set in step 3.
 
 ## Usage
 
@@ -77,6 +95,17 @@ mop_intensity_entity: select.roborock_xxx_mop_intensity
 mop_mode_entity: select.roborock_xxx_mop_mode
 ```
 
+## How cleaning works
+
+- **All rooms**: with no room picked, the clean button cleans the whole house using the global power and water from Settings (and the passes from the x1/x2/x3 pill).
+- **Per room**: when you pick one or more rooms, each one shows in Settings with its own power, water and passes (they start from the global values and are saved).
+- Cleaning always asks for confirmation.
+
+## What's new in v1.0.3
+
+- Custom icon in the card header.
+- The "Same for all / Per room" toggle is gone: the mode follows whether any room is picked.
+
 ## How it works
 
 - **Cleaning**: the Clean button calls `vacuum.clean_area` with the selected Areas. With 2x or 3x passes it calls `vacuum.send_command` with `app_segment_clean` and the segment IDs read from the Areas mapping (the official action does not support passes).
@@ -103,7 +132,7 @@ mop_mode_entity: select.roborock_xxx_mop_mode
 
 ## Contributing
 
-Issues and pull requests are welcome. To add a language, add a block of translations to the `EN`-style dictionary at the top of `dist/roborock-cleaning-card.js` and a case in `_lang()`.
+Issues and pull requests are welcome. To add a language, add a block of translations to the `EN`-style dictionary at the top of `dist/ha-cards.js` and a case in `_lang()`.
 
 ## License
 
