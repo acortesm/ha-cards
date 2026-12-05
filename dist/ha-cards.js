@@ -1,4 +1,4 @@
-/*! roborock-cleaning-card v1.0.0 | MIT | https://github.com/acortesm/roborock-cleaning-card */
+/*! roborock-cleaning-card v1.0.3 | MIT | https://github.com/acortesm/roborock-cleaning-card */
 const EN = {
  "Aspirar y fregar": "Vacuum and mop",
  "Solo aspirar": "Vacuum only",
@@ -25,8 +25,8 @@ const EN = {
  "Alto": "High",
  "Intenso": "Intense",
  "Extremo": "Extreme",
- "Por habitación": "Per room",
- "Iguales para todas": "Same for all",
+ "Toda la casa": "All rooms",
+ "Sin ninguna elegida, limpia toda la casa": "With none picked, it cleans the whole house",
  "En la base": "Docked",
  "Limpiando": "Cleaning",
  "En pausa": "Paused",
@@ -79,7 +79,7 @@ class RoborockRoomCard extends HTMLElement {
     if (!c.entity) throw new Error("Missing 'entity' (e.g. vacuum.roborock_xxx)");
     this._c = Object.assign({}, c);
     this._sel = new Set(); this._mode = "both"; this._passes = 1; this._confirm = false;
-    this._map = null; this._mapLoaded = false; this._msg = ""; this._pr = false; this._open = {}; this._pre = {}; this._running = false; this._cancel = false; this._prog = "";
+    this._map = null; this._mapLoaded = false; this._msg = ""; this._open = {}; this._pre = {}; this._running = false; this._cancel = false; this._prog = "";
     this._panel = null;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
@@ -156,10 +156,10 @@ class RoborockRoomCard extends HTMLElement {
     let v = null;
     try { const r = await this._hass.callWS({ type: "frontend/get_user_data", key: "roborock_room_card" }); v = r && r.value; } catch (e) {}
     if (!v) { try { v = JSON.parse(localStorage.getItem("roborock_room_card") || "null"); } catch (e) {} }
-    if (v && typeof v === "object") { this._pre = v.presets || {}; this._pr = !!v.perRoom; }
+    if (v && typeof v === "object") { this._pre = v.presets || {}; }
   }
   async _savePre() {
-    const v = { presets: this._pre, perRoom: this._pr };
+    const v = { presets: this._pre };
     try { localStorage.setItem("roborock_room_card", JSON.stringify(v)); } catch (e) {}
     try { await this._hass.callWS({ type: "frontend/set_user_data", key: "roborock_room_card", value: v }); } catch (e) {}
   }
@@ -179,7 +179,7 @@ class RoborockRoomCard extends HTMLElement {
   _groups(areas) {
     const g = new Map();
     areas.filter((a) => this._sel.has(a.id)).forEach((a) => {
-      const p = this._pr ? this._preset(a.id) : { fan: null, water: null, passes: this._passes }, k = p.fan + "|" + p.water + "|" + p.passes;
+      const p = this._preset(a.id), k = p.fan + "|" + p.water + "|" + p.passes;
       if (!g.has(k)) g.set(k, { ids: [], names: [], fan: p.fan, water: p.water, passes: p.passes });
       g.get(k).ids.push(a.id); g.get(k).names.push(a.name);
     });
@@ -227,14 +227,13 @@ class RoborockRoomCard extends HTMLElement {
     }
     const m = { mode: { vac: "mdi:robot-vacuum", both: "mdi:robot-vacuum-variant", mop: "mdi:water" }, passes: { 1: "mdi:numeric-1-box-outline", 2: "mdi:numeric-2-box-outline", 3: "mdi:numeric-3-box-outline" } };
     const g = { route: "mdi:routes" };
-    if (key === "pr") return o === "1" ? '<ha-icon icon="mdi:floor-plan"></ha-icon>' : '<ha-icon icon="mdi:tune-variant"></ha-icon>';
     const i = (m[key] && m[key][o]) || g[key];
     return i ? `<ha-icon icon="${i}"></ha-icon>` : "";
   }
   _fold(k, title, body) { return `<details data-f="${k}" ${this._open[k] ? "open" : ""}><summary>${title}<ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></summary>${body}</details>`; }
   _chips(label, opts, cur, key) {
     return `<div class="row">${label ? `<div class="lbl">${label}</div>` : ""}<div class="chips">${opts.map((o) =>
-      `<button class="chip ${o === cur ? "on" : ""}" data-k="${key}" data-v="${o}">${this._ic(key, o)}${key === "pr" ? this._i(o === "1" ? "Por habitación" : "Iguales para todas") : /^\d$/.test(o) ? o + "x" : this._tr(o)}</button>`).join("")}</div></div>`;
+      `<button class="chip ${o === cur ? "on" : ""}" data-k="${key}" data-v="${o}">${this._ic(key, o)}${/^\d$/.test(o) ? o + "x" : this._tr(o)}</button>`).join("")}</div></div>`;
   }
   _render() {
     if (!this._hass || !this.shadowRoot) return;
@@ -251,7 +250,8 @@ class RoborockRoomCard extends HTMLElement {
     const vacOn = fans.length ? !isOff(fan) : true, mopOn = wid ? !isOff(wcur) : false;
     const modeTxt = this._mname(fan, wid ? wcur : "");
     const groups = this._groups(areas); this._grp = groups;
-    const canGo = this._sel.size > 0 && !this._running && (this._pr ? groups.every((g) => this._mname(g.fan, g.water)) : (vacOn || mopOn)); this._canGo = canGo;
+    const perRoom = this._sel.size > 0;
+    const canGo = !this._running && (perRoom ? groups.every((g) => this._mname(g.fan, g.water)) : (vacOn || mopOn)); this._canGo = canGo;
     const lst = (a) => a.length > 1 ? a.slice(0, -1).join(", ") + ` ${this._i("y")} ` + a[a.length - 1] : a[0] || "";
     const grpTxt = groups.map((g) => lst(g.names) + ": " + (this._mname(g.fan, g.water) || this._i("sin potencia ni agua")) + (g.passes > 1 ? " · " + g.passes + " " + this._i("pasadas") : "")).join("<br>");
     const rooms = areas.filter((a) => this._sel.has(a.id));
@@ -277,7 +277,7 @@ class RoborockRoomCard extends HTMLElement {
 :host{display:block}
 ha-card{display:block;overflow:hidden;padding:0;background:var(--ha-card-background,var(--card-background-color,#fff));color:var(--primary-text-color,#212121);border-radius:16px}
 .hdr{display:flex;justify-content:space-between;align-items:center;padding:16px 16px 10px}
-.ttl{font-size:18px;font-weight:500}.sub{color:var(--secondary-text-color,#727272);font-size:13px;margin-top:2px}
+.ttl{font-size:18px;font-weight:500}.clogo{width:30px;height:30px;color:var(--primary-color,#03a9f4);flex:none}.sub{color:var(--secondary-text-color,#727272);font-size:13px;margin-top:2px}
 .mapwrap{position:relative;margin:0 16px;border-radius:18px;overflow:hidden;background:var(--secondary-background-color,#f1f1f1)}
 .map{width:100%;height:100%;min-height:300px;object-fit:contain;display:block;padding:8px;box-sizing:border-box}
 .nomap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:190px;color:var(--secondary-text-color,#727272);font-size:13px;padding:16px;text-align:center}
@@ -329,25 +329,25 @@ ha-card{display:block;overflow:hidden;padding:0;background:var(--ha-card-backgro
 .dlg button.ok{background:var(--primary-color);color:var(--text-primary-color,#fff)}
 </style>
 <ha-card>
-<div class="hdr"><div><div class="ttl">${s.attributes.friendly_name || this._i("Aspirador")}</div><div class="sub">${stt}${bat != null ? " · " + bat + "%" : ""}</div></div><ha-icon icon="mdi:robot-vacuum" style="color:var(--secondary-text-color)"></ha-icon></div>
+<div class="hdr"><div><div class="ttl">${s.attributes.friendly_name || this._i("Aspirador")}</div><div class="sub">${stt}${bat != null ? " · " + bat + "%" : ""}</div></div><svg class="clogo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="26" r="16" fill="none" stroke="currentColor" stroke-width="3"/><path d="M11.9 29.2A12.5 12.5 0 0 0 36.1 29.2" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="20.5" r="4.6" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="24" cy="20.5" r="1.5" fill="currentColor"/><circle cx="24" cy="32" r="1.8" fill="currentColor"/><path d="M38.5 3.8L40 7.6L43.8 9.1L40 10.6L38.5 14.4L37 10.6L33.2 9.1L37 7.6Z" fill="currentColor"/></svg></div>
 <div class="mapwrap">
 ${mapPic ? `<img class="map" src="${mapPic}" alt="${this._i("Mapa")}">` : `<div class="nomap"><ha-icon icon="mdi:map-outline"></ha-icon><span>${this._i("Mapa no disponible")}</span></div>`}
 </div>
 <div class="abar">
-${!this._pr ? `<button class="pill" data-passes title="${this._i("Pasadas")}" aria-label="${this._i("Pasadas")}"><ha-icon icon="mdi:plus"></ha-icon>×${this._passes}</button>` : ""}
+${!perRoom ? `<button class="pill" data-passes title="${this._i("Pasadas")}" aria-label="${this._i("Pasadas")}"><ha-icon icon="mdi:plus"></ha-icon>×${this._passes}</button>` : ""}
 <button class="rbtn" data-act="pause" title="${s.state === "cleaning" ? this._i("Pausa") : this._i("Reanudar")}" aria-label="${s.state === "cleaning" ? this._i("Pausa") : this._i("Reanudar")}"><ha-icon icon="${s.state === "cleaning" ? "mdi:pause" : "mdi:pause"}"></ha-icon></button>
-<button class="rbtn go" ${canGo ? "" : "disabled"} data-go title="${this._sel.size ? this._i("Limpiar") + " " + joined : this._i("Elige una o más habitaciones")}" aria-label="${this._i("Limpiar")}"><ha-icon icon="mdi:play"></ha-icon></button>
+<button class="rbtn go" ${canGo ? "" : "disabled"} data-go title="${this._i("Limpiar") + " " + (perRoom ? joined : this._i("Toda la casa").toLowerCase())}" aria-label="${this._i("Limpiar")}"><ha-icon icon="mdi:play"></ha-icon></button>
 <button class="rbtn" data-act="stop" title="${this._i("Parar")}" aria-label="${this._i("Parar")}"><ha-icon icon="mdi:stop"></ha-icon></button>
 <button class="rbtn" data-act="dock" title="${this._i("Volver a la base")}" aria-label="${this._i("Volver a la base")}"><ha-icon icon="mdi:home-import-outline"></ha-icon></button>
 </div>
 <div class="ddbar"><button class="ddb ${this._panel === "rooms" ? "on" : ""}" data-rail="rooms" aria-label="${this._i("Habitaciones")}"><ha-icon icon="mdi:floor-plan"></ha-icon><span>${this._i("Habitaciones")}</span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></button><button class="ddb ${this._panel === "settings" ? "on" : ""}" data-rail="settings" aria-label="${this._i("Ajustes")}"><ha-icon icon="mdi:tune-variant"></ha-icon><span>${this._i("Ajustes")}</span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></button></div>
-${this._panel === "rooms" ? `<div class="ddpanel"><div class="ph"><ha-icon icon="mdi:floor-plan"></ha-icon>${this._i("Habitaciones")}</div><div class="pgrid">${areas.map((a) => `<button class="ptile ${this._sel.has(a.id) ? "on" : ""}" data-area="${a.id}"><ha-icon icon="${a.icon}"></ha-icon><span>${a.name}</span></button>`).join("") || `<div class="sub2">${this._i("No hay Áreas asignadas al aspirador.")}</div>`}</div><div class="hint">${this._i("Toca las habitaciones para elegir dónde limpiar")}</div></div>` : ""}
-${this._panel === "settings" ? `<div class="ddpanel"><div class="ph"><ha-icon icon="mdi:tune-variant"></ha-icon>${this._i("Ajustes")}</div>${this._chips(null, ["0", "1"], this._pr ? "1" : "0", "pr")}${this._pr ? `<div class="lbl">${this._i("Potencia y agua de cada habitación (se guardan)")}</div>${roomRows}` : `${fans.length ? this._fold("fan", `${this._ic("fan", fan)}<span>${this._i("Potencia")}: <b>${this._tr(fan)}</b></span>`, this._chips(null, fansD, fan, "fan")) : ""}${wid ? this._fold("water", `${this._ic("water", wcur)}<span>${this._i("Agua")}: <b>${this._tr(wcur)}</b></span>`, this._chips(null, wopts, wcur, "water")) : ""}`}${rid && mopOn ? `<details data-f="adv" ${this._open.adv ? "open" : ""}><summary>${this._i("Más ajustes")}</summary>${this._chips(this._i("Ruta de fregado"), ropts, rcur, "route")}</details>` : ""}</div>` : ""}
-<div class="mode">${this._prog ? this._prog : this._pr ? (grpTxt || "") : (modeTxt || this._i("Potencia y agua apagadas: sube alguna para limpiar"))}</div>
+${this._panel === "rooms" ? `<div class="ddpanel"><div class="ph"><ha-icon icon="mdi:floor-plan"></ha-icon>${this._i("Habitaciones")}</div><div class="pgrid">${areas.map((a) => `<button class="ptile ${this._sel.has(a.id) ? "on" : ""}" data-area="${a.id}"><ha-icon icon="${a.icon}"></ha-icon><span>${a.name}</span></button>`).join("") || `<div class="sub2">${this._i("No hay Áreas asignadas al aspirador.")}</div>`}</div><div class="hint">${this._i("Toca las habitaciones para elegir dónde limpiar")}. ${this._i("Sin ninguna elegida, limpia toda la casa")}.</div></div>` : ""}
+${this._panel === "settings" ? `<div class="ddpanel"><div class="ph"><ha-icon icon="mdi:tune-variant"></ha-icon>${this._i("Ajustes")}</div>${perRoom ? `<div class="lbl">${this._i("Potencia y agua de cada habitación (se guardan)")}</div>${roomRows}` : `${fans.length ? this._fold("fan", `${this._ic("fan", fan)}<span>${this._i("Potencia")}: <b>${this._tr(fan)}</b></span>`, this._chips(null, fansD, fan, "fan")) : ""}${wid ? this._fold("water", `${this._ic("water", wcur)}<span>${this._i("Agua")}: <b>${this._tr(wcur)}</b></span>`, this._chips(null, wopts, wcur, "water")) : ""}`}${rid && mopOn ? `<details data-f="adv" ${this._open.adv ? "open" : ""}><summary>${this._i("Más ajustes")}</summary>${this._chips(this._i("Ruta de fregado"), ropts, rcur, "route")}</details>` : ""}</div>` : ""}
+<div class="mode">${this._prog ? this._prog : perRoom ? (grpTxt || "") : (modeTxt ? this._i("Toda la casa") + ": " + modeTxt : this._i("Potencia y agua apagadas: sube alguna para limpiar"))}</div>
 <div class="stats">${cells.map((c) => `<div class="cell"><div class="cl">${c.l}</div><div class="cv">${c.svg ? c.svg : `<ha-icon icon="${c.i}"></ha-icon>`}<span>${c.v}</span></div></div>`).join("")}</div>
 ${this._msg ? `<div class="msg">${this._msg}</div>` : ""}
 </ha-card>
-${this._confirm ? `<div class="ov" data-ov><div class="dlg"><h3>${this._lang() === "en" ? "Clean " + joined + "?" : "¿Limpiar " + joined + "?"}</h3><div class="sub">${this._pr ? grpTxt : modeTxt}. ${this._pr && groups.length > 1 ? this._i("Irá por tandas, esperando a que termine cada una. ") : ""}${!this._pr && this._passes > 1 ? this._passes + " " + this._i("pasadas") + ". " : ""}${this._i("El robot empezará ahora.")}</div><div class="b"><button data-no>${this._lang() === "en" ? "Cancel" : "Cancelar"}</button><button class="ok" data-yes>${this._i("Limpiar")}</button></div></div></div>` : ""}`;
+${this._confirm ? `<div class="ov" data-ov><div class="dlg"><h3>${perRoom ? (this._lang() === "en" ? "Clean " + joined + "?" : "¿Limpiar " + joined + "?") : (this._lang() === "en" ? "Clean all rooms?" : "¿Limpiar toda la casa?")}</h3><div class="sub">${perRoom ? grpTxt + ". " + (groups.length > 1 ? this._i("Irá por tandas, esperando a que termine cada una. ") : "") : (modeTxt ? this._i("Toda la casa") + ": " + modeTxt : this._i("Potencia y agua apagadas: sube alguna para limpiar")) + ". " + (this._passes > 1 ? this._passes + " " + this._i("pasadas") + ". " : "")}${this._i("El robot empezará ahora.")}</div><div class="b"><button data-no>${this._lang() === "en" ? "Cancel" : "Cancelar"}</button><button class="ok" data-yes>${this._i("Limpiar")}</button></div></div></div>` : ""}`;
     this._bind();
   }
   _bind() {
@@ -358,8 +358,7 @@ ${this._confirm ? `<div class="ov" data-ov><div class="dlg"><h3>${this._lang() =
     on("[data-area]", (e) => { const id = e.dataset.area; this._sel.has(id) ? this._sel.delete(id) : this._sel.add(id); this._render(); });
     on("[data-k]", (e) => {
       const k = e.dataset.k, v = e.dataset.v, h = this._hass, ent = this._c.entity;
-      if (k === "pr") { this._pr = v === "1"; this._savePre(); this._render(); }
-      else if (k === "passes") { this._passes = +v; this._render(); }
+      if (k === "passes") { this._passes = +v; this._render(); }
       else if (k === "fan") h.callService("vacuum", "set_fan_speed", { entity_id: ent, fan_speed: v });
       else if (k === "water") h.callService("select", "select_option", { entity_id: this._mopInt(), option: v });
       else if (k === "route") h.callService("select", "select_option", { entity_id: this._mopMode(), option: v });
@@ -368,7 +367,7 @@ ${this._confirm ? `<div class="ov" data-ov><div class="dlg"><h3>${this._lang() =
       const id = e.dataset.a, p = this._preset(id); p[e.dataset.pk] = e.dataset.pk === "passes" ? +e.dataset.v : e.dataset.v;
       this._pre[id] = p; this._savePre(); this._render();
     });
-    on("[data-go]", () => { if (this._sel.size && this._canGo) { this._confirm = true; this._render(); } });
+    on("[data-go]", () => { if (this._canGo) { this._confirm = true; this._render(); } });
     on("[data-no]", () => { this._confirm = false; this._render(); });
     on("[data-yes]", () => this._start());
     on("[data-act]", (e) => {
@@ -388,32 +387,44 @@ ${this._confirm ? `<div class="ov" data-ov><div class="dlg"><h3>${this._lang() =
     return false;
   }
   async _start() {
-    const h = this._hass, ent = this._c.entity, gs = this._grp.map((g) => Object.assign({}, g));
+    const h = this._hass, ent = this._c.entity;
     this._confirm = false; this._msg = ""; this._cancel = false; this._running = true;
     try {
-      for (let i = 0; i < gs.length; i++) {
-        const g = gs[i];
-        if (this._pr) {
+      if (!this._sel.size) {
+        this._prog = this._i("Toda la casa"); this._render();
+        const np = this._passes;
+        let seg = [];
+        if (this._map) Object.keys(this._map).forEach((id) => { if (this._map[id]) seg = seg.concat(this._map[id]); });
+        if (np > 1 && seg.length) {
+          await h.callService("vacuum", "send_command", { entity_id: ent, command: "app_segment_clean", params: [{ segments: seg.map(Number), repeat: np }] });
+        } else {
+          if (np > 1) this._msg = this._i("No pude leer los IDs de habitación; limpio 1 pasada.");
+          await h.callService("vacuum", "start", { entity_id: ent });
+        }
+      } else {
+        const gs = this._grp.map((g) => Object.assign({}, g));
+        for (let i = 0; i < gs.length; i++) {
+          const g = gs[i];
           this._prog = `${this._i("Tanda")} ${i + 1}/${gs.length}: ${g.names.join(", ")}`; this._render();
           if (g.fan && h.states[ent].attributes.fan_speed !== g.fan) await h.callService("vacuum", "set_fan_speed", { entity_id: ent, fan_speed: g.fan });
           const w = this._mopInt();
           if (w && g.water && h.states[w].state !== g.water) await h.callService("select", "select_option", { entity_id: w, option: g.water });
           await new Promise((r) => setTimeout(r, 1500));
-        }
-        let seg = [];
-        g.ids.forEach((id) => { if (this._map && this._map[id]) seg = seg.concat(this._map[id]); });
-        const np = this._pr ? g.passes : this._passes;
-        if (np > 1 && seg.length) {
-          await h.callService("vacuum", "send_command", { entity_id: ent, command: "app_segment_clean", params: [{ segments: seg.map(Number), repeat: np }] });
-        } else {
-          if (np > 1) this._msg = this._i("No pude leer los IDs de habitación; limpio 1 pasada.");
-          await h.callService("vacuum", "clean_area", { entity_id: ent, cleaning_area_id: g.ids });
-        }
-        if (i < gs.length - 1) {
-          const started = await this._wait((st) => st === "cleaning", 120000);
-          if (!started) { this._msg = this._cancel ? this._i("Cancelado: no se lanzan las tandas siguientes.") : this._i("El robot no empezó a limpiar: paro las tandas siguientes."); break; }
-          const done = await this._wait((st) => st === "docked", 4 * 3600 * 1000);
-          if (!done) { this._msg = this._cancel ? this._i("Cancelado: no se lanzan las tandas siguientes.") : this._i("No pude confirmar que terminara: paro las tandas siguientes."); break; }
+          let seg = [];
+          g.ids.forEach((id) => { if (this._map && this._map[id]) seg = seg.concat(this._map[id]); });
+          const np = g.passes;
+          if (np > 1 && seg.length) {
+            await h.callService("vacuum", "send_command", { entity_id: ent, command: "app_segment_clean", params: [{ segments: seg.map(Number), repeat: np }] });
+          } else {
+            if (np > 1) this._msg = this._i("No pude leer los IDs de habitación; limpio 1 pasada.");
+            await h.callService("vacuum", "clean_area", { entity_id: ent, cleaning_area_id: g.ids });
+          }
+          if (i < gs.length - 1) {
+            const started = await this._wait((st) => st === "cleaning", 120000);
+            if (!started) { this._msg = this._cancel ? this._i("Cancelado: no se lanzan las tandas siguientes.") : this._i("El robot no empezó a limpiar: paro las tandas siguientes."); break; }
+            const done = await this._wait((st) => st === "docked", 4 * 3600 * 1000);
+            if (!done) { this._msg = this._cancel ? this._i("Cancelado: no se lanzan las tandas siguientes.") : this._i("No pude confirmar que terminara: paro las tandas siguientes."); break; }
+          }
         }
       }
     } catch (e) { this._msg = "Error: " + (e.message || e); }
@@ -424,4 +435,4 @@ customElements.define("roborock-cleaning-card", RoborockRoomCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "roborock-cleaning-card", name: "Roborock Cleaning Card", description: "Clean Roborock rooms from HA Areas, with per-room settings, confirmation and bilingual UI (EN/ES)" });
 
-console.info("%c ROBOROCK-CLEANING-CARD %c v1.0.0 ", "color:#fff;background:#03a9f4;font-weight:700", "color:#03a9f4;background:#fff");
+console.info("%c ROBOROCK-CLEANING-CARD %c v1.0.3 ", "color:#fff;background:#03a9f4;font-weight:700", "color:#03a9f4;background:#fff");
