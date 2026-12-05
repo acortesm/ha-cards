@@ -98,9 +98,19 @@ class RoborockRoomCard extends HTMLElement {
   _sig() {
     const h = this._hass, s = h.states[this._c.entity];
     const st = (id) => (id && h.states[id] ? h.states[id].state : "");
-    return [s && s.state, s && s.attributes.fan_speed, s && s.attributes.battery_level,
+    return [s && s.state, s && s.attributes.fan_speed, this._battery(),
       st(this._mopInt()), st(this._mopMode()), st(this._mapEnt()), ((h.states[this._mapEnt()] || {}).attributes || {}).entity_picture, JSON.stringify(this._map),
       Object.values(this._statIds()).map((id) => st(id)).join(",")].join("|");
+  }
+  _battery() {
+    const h = this._hass, s = h.states[this._c.entity] || { attributes: {} };
+    const ok = (e) => e && !["unknown", "unavailable", ""].includes(e.state) && !isNaN(parseFloat(e.state));
+    let e = this._c.battery_entity ? h.states[this._c.battery_entity] : null;
+    if (!ok(e)) e = h.states[`sensor.${this._prefix()}_battery`];
+    if (!ok(e)) e = Object.keys(h.states).filter((k) => k.indexOf(`sensor.${this._prefix()}`) === 0 && h.states[k].attributes.device_class === "battery").map((k) => h.states[k]).find(ok);
+    if (ok(e)) return Math.round(parseFloat(e.state));
+    const a = s.attributes.battery_level;
+    return a != null ? a : null;
   }
   _prefix() { return this._c.entity.split(".")[1]; }
   _find(domain, suffixes, cfg) {
@@ -249,7 +259,7 @@ class RoborockRoomCard extends HTMLElement {
       const mk = (key, opts, cur) => opts.map((o) => `<button class="chip ic ${o === cur ? "on" : ""}" data-pk="${key}" data-a="${a.id}" data-v="${o}" title="${this._tr(o)}" aria-label="${this._tr(o)}">${this._ic(key, o)}</button>`).join("");
       return `<details class="rr" data-f="r_${a.id}" ${this._open["r_" + a.id] ? "open" : ""}><summary class="rrh"><ha-icon icon="${a.icon}"></ha-icon><b>${a.name}</b><span class="sub2">${this._tr(p.fan)} · ${wid ? this._tr(p.water) : "-"} · ${p.passes}x</span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></summary><div class="chips">${mk("fan", fansD, p.fan)}</div>${wid ? `<div class="chips">${mk("water", wopts, p.water)}</div>` : ""}<div class="chips">${mk("passes", ["1", "2", "3"], String(p.passes))}</div></details>`; }).join("") || `<div class="sub2">${this._i("Elige habitaciones para ajustar cada una.")}</div>`;
     const stt = { docked: this._i("En la base"), cleaning: this._i("Limpiando"), paused: this._i("En pausa"), returning: this._i("Volviendo a la base"), idle: this._i("Parado"), error: this._i("Error"), charging: this._i("Cargando") }[s.state] || this._pretty(s.state);
-    const bat = s.attributes.battery_level;
+    const bat = this._battery();
     const me = this._mapEnt(), mapPic = me && h.states[me] ? h.states[me].attributes.entity_picture : "";
     const st8 = this._statIds();
     const cells = [
@@ -265,55 +275,55 @@ class RoborockRoomCard extends HTMLElement {
     ].filter(Boolean).slice(0, 4);
     this.shadowRoot.innerHTML = `<style>
 :host{display:block}
-ha-card{display:block;overflow:hidden;padding:0;background:#000;color:#fff;border-radius:16px}
+ha-card{display:block;overflow:hidden;padding:0;background:var(--ha-card-background,var(--card-background-color,#fff));color:var(--primary-text-color,#212121);border-radius:16px}
 .hdr{display:flex;justify-content:space-between;align-items:center;padding:16px 16px 10px}
-.ttl{font-size:18px;font-weight:500}.sub{color:#9aa0a3;font-size:13px;margin-top:2px}
-.mapwrap{position:relative;margin:0 16px;border-radius:18px;overflow:hidden;background:#14161a}
+.ttl{font-size:18px;font-weight:500}.sub{color:var(--secondary-text-color,#727272);font-size:13px;margin-top:2px}
+.mapwrap{position:relative;margin:0 16px;border-radius:18px;overflow:hidden;background:var(--secondary-background-color,#f1f1f1)}
 .map{width:100%;height:100%;min-height:300px;object-fit:contain;display:block;padding:8px;box-sizing:border-box}
-.nomap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:190px;color:#9aa0a3;font-size:13px;padding:16px;text-align:center}
+.nomap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:190px;color:var(--secondary-text-color,#727272);font-size:13px;padding:16px;text-align:center}
 .nomap ha-icon{--mdc-icon-size:42px;opacity:.6}
 .ddbar{display:flex;gap:10px;margin:12px 16px 0}
-.ddb{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:42px;border-radius:21px;border:1px solid #3a3d40;background:#16181a;color:#fff;font:inherit;font-size:13.5px;cursor:pointer}
+.ddb{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:42px;border-radius:21px;border:1px solid var(--divider-color,#ccc);background:var(--secondary-background-color,#f1f1f1);color:var(--primary-text-color,#212121);font:inherit;font-size:13.5px;cursor:pointer}
 .ddb.on{background:var(--primary-color);border-color:var(--primary-color);color:var(--text-primary-color,#fff)}
 .ddb ha-icon{--mdc-icon-size:20px}.ddb .chev{margin-left:2px;opacity:.7}.ddb.on .chev{transform:rotate(180deg)}
-.ddpanel{margin:10px 16px 0;background:#16181a;border:1px solid #2c2f32;border-radius:14px;padding:12px;color:#fff;max-height:320px;overflow-y:auto}
+.ddpanel{margin:10px 16px 0;background:var(--secondary-background-color,#f1f1f1);border:1px solid var(--divider-color,#ccc);border-radius:14px;padding:12px;color:var(--primary-text-color,#212121);max-height:320px;overflow-y:auto}
 .ddpanel .ph{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;margin-bottom:10px}
 .ddpanel .ph ha-icon{--mdc-icon-size:20px}
 .ddpanel .hint{font-size:12px;opacity:.75;margin-top:10px}
-.pgrid{display:flex;flex-direction:column;gap:6px;margin-top:10px}
-.ptile{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;cursor:pointer;font:inherit;font-size:13px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;margin-top:10px}
+.ptile{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:12px 6px;min-height:68px;border-radius:10px;border:1px solid var(--divider-color,rgba(127,127,127,.4));background:var(--secondary-background-color,rgba(127,127,127,.12));color:var(--primary-text-color,#212121);cursor:pointer;font:inherit;font-size:13px}
 .ptile.on{background:var(--primary-color);border-color:var(--primary-color);color:var(--text-primary-color,#fff)}
-.ptile ha-icon{--mdc-icon-size:22px}
+.ptile ha-icon{--mdc-icon-size:26px}.ptile span{line-height:1.2;word-break:break-word}
 .ddpanel .row{margin-top:10px}.lbl{font-size:12.5px;opacity:.8;margin-bottom:6px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:16px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:inherit;font-size:12.5px;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.ddpanel>.row{margin-bottom:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:16px;border:1px solid var(--divider-color,rgba(127,127,127,.4));background:transparent;color:var(--primary-text-color,#212121);font:inherit;font-size:12.5px;cursor:pointer}
 .chip ha-icon{--mdc-icon-size:18px}
 .chip .lv{width:22px;height:22px;flex:none}
 .chip.on{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
 .ddpanel details{margin-top:10px}summary{cursor:pointer;font-size:13.5px}
 .ddpanel details[data-f="fan"]>summary,.ddpanel details[data-f="water"]>summary{display:flex;align-items:center;gap:8px;font-size:14px}
 .ddpanel details[data-f="fan"] .lv,.ddpanel details[data-f="water"] .lv{width:22px;height:22px}
-.rr{margin-top:8px;padding:8px;border:1px solid rgba(255,255,255,.25);border-radius:10px}.rrh{display:flex;align-items:center;gap:8px;margin-bottom:0;font-size:13px}details.rr[open]>summary{margin-bottom:6px}
+.rr{margin-top:8px;padding:8px;border:1px solid var(--divider-color,rgba(127,127,127,.4));border-radius:10px}.rrh{display:flex;align-items:center;gap:8px;margin-bottom:0;font-size:13px}details.rr[open]>summary{margin-bottom:6px}
 .rrh .sub2{margin-left:auto;opacity:.7;font-size:11.5px}.sub2{opacity:.75;font-size:12px}
 .chev{margin-left:auto;opacity:.7}.rrh .chev{margin-left:6px}details[open]>summary>.chev{transform:rotate(180deg)}.rr .chips{margin-top:4px}.chip.ic{padding:6px 8px}
 .abar{display:flex;align-items:center;justify-content:center;gap:12px;margin:-30px 16px 0;position:relative;z-index:4}
-.rbtn{width:46px;height:46px;border-radius:50%;border:1px solid #3a3d40;display:flex;align-items:center;justify-content:center;cursor:pointer;background:#16181a;color:#fff;font:inherit}
+.rbtn{width:46px;height:46px;border-radius:50%;border:1px solid var(--divider-color,#ccc);display:flex;align-items:center;justify-content:center;cursor:pointer;background:var(--secondary-background-color,#f1f1f1);color:var(--primary-text-color,#212121);font:inherit}
 .rbtn ha-icon{--mdc-icon-size:22px}
 .rbtn.go{width:66px;height:66px;background:var(--primary-color);color:var(--text-primary-color,#fff);border:0}
 .rbtn.go ha-icon{--mdc-icon-size:32px}
 .rbtn.go[disabled]{opacity:.45;cursor:default}
-.pill{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 14px;border-radius:18px;border:1px solid #3a3d40;background:#16181a;color:#fff;font:inherit;font-size:14px;cursor:pointer}
+.pill{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--divider-color,#ccc);background:var(--secondary-background-color,#f1f1f1);color:var(--primary-text-color,#212121);font:inherit;font-size:14px;cursor:pointer}
 .pill ha-icon{--mdc-icon-size:16px}
-.mode{margin-top:10px;text-align:center;font-size:13px;color:#9aa0a3;padding:0 16px}
+.mode{margin-top:10px;text-align:center;font-size:13px;color:var(--secondary-text-color,#727272);padding:0 16px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;padding:14px 16px 16px}
 @media(max-width:420px){.stats{grid-template-columns:repeat(2,1fr)}}
-.cell .cl{font-size:11.5px;color:#9aa0a3;margin-bottom:4px}
-.cell .cv{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:#fff}
-.cell .cv ha-icon{--mdc-icon-size:17px;color:#9aa0a3}
-.cell .cv .lv{width:17px;height:17px;color:#9aa0a3}
-.msg{margin:0 16px 12px;font-size:12px;color:#9aa0a3}
+.cell .cl{font-size:11.5px;color:var(--secondary-text-color,#727272);margin-bottom:4px}
+.cell .cv{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:var(--primary-text-color,#212121)}
+.cell .cv ha-icon{--mdc-icon-size:17px;color:var(--secondary-text-color,#727272)}
+.cell .cv .lv{width:17px;height:17px;color:var(--secondary-text-color,#727272)}
+.msg{margin:0 16px 12px;font-size:12px;color:var(--secondary-text-color,#727272)}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:9999}
-.dlg{background:#1c1e20;color:#fff;border-radius:16px;padding:22px;max-width:340px;width:85%}
+.dlg{background:var(--ha-card-background,var(--card-background-color,#fff));color:var(--primary-text-color,#212121);border-radius:16px;padding:22px;max-width:340px;width:85%}
 .dlg h3{margin:0 0 8px}.dlg .sub{font-size:13px}.dlg .b{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .dlg button{padding:9px 16px;border-radius:10px;border:0;font:inherit;cursor:pointer;background:transparent;color:var(--primary-color)}
 .dlg button.ok{background:var(--primary-color);color:var(--text-primary-color,#fff)}
@@ -325,14 +335,14 @@ ${mapPic ? `<img class="map" src="${mapPic}" alt="${this._i("Mapa")}">` : `<div 
 </div>
 <div class="abar">
 ${!this._pr ? `<button class="pill" data-passes title="${this._i("Pasadas")}" aria-label="${this._i("Pasadas")}"><ha-icon icon="mdi:plus"></ha-icon>×${this._passes}</button>` : ""}
-<button class="rbtn" data-act="pause" title="${s.state === "cleaning" ? this._i("Pausa") : this._i("Reanudar")}" aria-label="${s.state === "cleaning" ? this._i("Pausa") : this._i("Reanudar")}"><ha-icon icon="${s.state === "cleaning" ? "mdi:pause" : "mdi:play"}"></ha-icon></button>
+<button class="rbtn" data-act="pause" title="${s.state === "cleaning" ? this._i("Pausa") : this._i("Reanudar")}" aria-label="${s.state === "cleaning" ? this._i("Pausa") : this._i("Reanudar")}"><ha-icon icon="${s.state === "cleaning" ? "mdi:pause" : "mdi:pause"}"></ha-icon></button>
 <button class="rbtn go" ${canGo ? "" : "disabled"} data-go title="${this._sel.size ? this._i("Limpiar") + " " + joined : this._i("Elige una o más habitaciones")}" aria-label="${this._i("Limpiar")}"><ha-icon icon="mdi:play"></ha-icon></button>
 <button class="rbtn" data-act="stop" title="${this._i("Parar")}" aria-label="${this._i("Parar")}"><ha-icon icon="mdi:stop"></ha-icon></button>
 <button class="rbtn" data-act="dock" title="${this._i("Volver a la base")}" aria-label="${this._i("Volver a la base")}"><ha-icon icon="mdi:home-import-outline"></ha-icon></button>
 </div>
 <div class="ddbar"><button class="ddb ${this._panel === "rooms" ? "on" : ""}" data-rail="rooms" aria-label="${this._i("Habitaciones")}"><ha-icon icon="mdi:floor-plan"></ha-icon><span>${this._i("Habitaciones")}</span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></button><button class="ddb ${this._panel === "settings" ? "on" : ""}" data-rail="settings" aria-label="${this._i("Ajustes")}"><ha-icon icon="mdi:tune-variant"></ha-icon><span>${this._i("Ajustes")}</span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></button></div>
-${this._panel === "rooms" ? `<div class="ddpanel"><div class="ph"><ha-icon icon="mdi:floor-plan"></ha-icon>${this._i("Habitaciones")}</div>${this._chips(null, ["0", "1"], this._pr ? "1" : "0", "pr")}<div class="pgrid">${areas.map((a) => `<button class="ptile ${this._sel.has(a.id) ? "on" : ""}" data-area="${a.id}"><ha-icon icon="${a.icon}"></ha-icon><span>${a.name}</span></button>`).join("") || `<div class="sub2">${this._i("No hay Áreas asignadas al aspirador.")}</div>`}</div><div class="hint">${this._i("Toca las habitaciones para elegir dónde limpiar")}</div></div>` : ""}
-${this._panel === "settings" ? `<div class="ddpanel"><div class="ph"><ha-icon icon="mdi:tune-variant"></ha-icon>${this._i("Ajustes")}</div>${this._pr ? `<div class="lbl">${this._i("Potencia y agua de cada habitación (se guardan)")}</div>${roomRows}` : `${fans.length ? this._fold("fan", `${this._ic("fan", fan)}<span>${this._i("Potencia")}: <b>${this._tr(fan)}</b></span>`, this._chips(null, fansD, fan, "fan")) : ""}${wid ? this._fold("water", `${this._ic("water", wcur)}<span>${this._i("Agua")}: <b>${this._tr(wcur)}</b></span>`, this._chips(null, wopts, wcur, "water")) : ""}`}${rid && mopOn ? `<details data-f="adv" ${this._open.adv ? "open" : ""}><summary>${this._i("Más ajustes")}</summary>${this._chips(this._i("Ruta de fregado"), ropts, rcur, "route")}</details>` : ""}</div>` : ""}
+${this._panel === "rooms" ? `<div class="ddpanel"><div class="ph"><ha-icon icon="mdi:floor-plan"></ha-icon>${this._i("Habitaciones")}</div><div class="pgrid">${areas.map((a) => `<button class="ptile ${this._sel.has(a.id) ? "on" : ""}" data-area="${a.id}"><ha-icon icon="${a.icon}"></ha-icon><span>${a.name}</span></button>`).join("") || `<div class="sub2">${this._i("No hay Áreas asignadas al aspirador.")}</div>`}</div><div class="hint">${this._i("Toca las habitaciones para elegir dónde limpiar")}</div></div>` : ""}
+${this._panel === "settings" ? `<div class="ddpanel"><div class="ph"><ha-icon icon="mdi:tune-variant"></ha-icon>${this._i("Ajustes")}</div>${this._chips(null, ["0", "1"], this._pr ? "1" : "0", "pr")}${this._pr ? `<div class="lbl">${this._i("Potencia y agua de cada habitación (se guardan)")}</div>${roomRows}` : `${fans.length ? this._fold("fan", `${this._ic("fan", fan)}<span>${this._i("Potencia")}: <b>${this._tr(fan)}</b></span>`, this._chips(null, fansD, fan, "fan")) : ""}${wid ? this._fold("water", `${this._ic("water", wcur)}<span>${this._i("Agua")}: <b>${this._tr(wcur)}</b></span>`, this._chips(null, wopts, wcur, "water")) : ""}`}${rid && mopOn ? `<details data-f="adv" ${this._open.adv ? "open" : ""}><summary>${this._i("Más ajustes")}</summary>${this._chips(this._i("Ruta de fregado"), ropts, rcur, "route")}</details>` : ""}</div>` : ""}
 <div class="mode">${this._prog ? this._prog : this._pr ? (grpTxt || "") : (modeTxt || this._i("Potencia y agua apagadas: sube alguna para limpiar"))}</div>
 <div class="stats">${cells.map((c) => `<div class="cell"><div class="cl">${c.l}</div><div class="cv">${c.svg ? c.svg : `<ha-icon icon="${c.i}"></ha-icon>`}<span>${c.v}</span></div></div>`).join("")}</div>
 ${this._msg ? `<div class="msg">${this._msg}</div>` : ""}
