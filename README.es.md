@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo.png" width="160" alt="Roborock Cleaning Card">
+</p>
+
 # Roborock Cleaning Card
 
 [English](README.md) | [Español](README.es.md)
@@ -27,20 +31,32 @@ Tarjeta de Lovelace para Home Assistant que limpia **las habitaciones de tu Robo
 
 ### HACS (recomendado)
 
-1. En Home Assistant abre **HACS**.
-2. Menú de tres puntos (arriba a la derecha) > **Repositorios personalizados**.
-3. Repositorio: `https://github.com/acortesm/roborock-cleaning-card`. Tipo: **Panel** (Dashboard). Pulsa **Añadir**.
-4. Busca **Roborock Cleaning Card** en HACS y pulsa **Descargar**.
+1. En Home Assistant abre **HACS** (su tienda se llama ahora **Marketplace**).
+2. Menú de tres puntos (arriba a la derecha) > **Repositorios personalizados** (en algunas versiones de HACS la opción se llama **Añadir desde un enlace de GitHub**).
+3. Repositorio: `https://github.com/acortesm/ha-cards`. Tipo (categoría): **Panel** (Dashboard). Pulsa **Añadir**.
+4. Busca **Roborock Cleaning Card** en el **Marketplace** de HACS (la tienda de HACS) y pulsa **Descargar**.
 5. Recarga el navegador (Ctrl+F5). HACS añade el recurso del panel solo. Si no lo hace, añádelo a mano (ver abajo).
 
-Las actualizaciones aparecen en HACS cada vez que publiques una versión nueva.
+Cuando se publica una versión nueva (un tag nuevo, por ejemplo v1.0.4), HACS la detecta y Home Assistant la muestra en **Ajustes > Actualizaciones**. Pulsa **Actualizar** y recarga el navegador (Ctrl+F5).
 
 ### Manual
 
-1. Descarga `roborock-cleaning-card.js` de la [última versión](https://github.com/acortesm/roborock-cleaning-card/releases/latest).
-2. Cópialo a `/config/www/roborock-cleaning-card.js`.
-3. **Ajustes > Paneles > tres puntos > Recursos** (activa el Modo avanzado en tu perfil si no sale). Añade la URL `/local/roborock-cleaning-card.js` como **Módulo JavaScript**.
+1. Descarga `ha-cards.js` de la [última versión](https://github.com/acortesm/ha-cards/releases/latest).
+2. Cópialo a `/config/www/ha-cards.js`.
+3. **Ajustes > Paneles > tres puntos > Recursos** (activa el Modo avanzado en tu perfil si no sale). Añade la URL `/local/ha-cards.js` como **Módulo JavaScript**.
 4. Recarga el navegador (Ctrl+F5).
+
+## Asocia las Áreas de Home Assistant a las habitaciones de tu Roborock
+
+La tarjeta muestra un recuadro por cada **Área** de Home Assistant enlazada a una habitación del robot. Para que coincidan con las habitaciones de la app de Roborock, haz esto una vez:
+
+1. **Mira los nombres de las habitaciones en la app de Roborock** (las habitaciones de tu mapa, por ejemplo Salón, Cocina, Dormitorio).
+2. **Crea un Área por habitación** en Home Assistant: **Ajustes > Áreas, etiquetas y zonas > Crear área**. Usa los mismos nombres que en la app de Roborock para no confundirte. También puedes elegir un icono para cada Área; la tarjeta lo muestra en el recuadro.
+3. **Enlaza cada habitación con su Área**: **Ajustes > Dispositivos y servicios > Roborock**, abre tu aspirador, pulsa la entidad del aspirador, luego la rueda dentada (Ajustes) y **Map vacuum segments to areas**. Para cada habitación que tenga el mapa en la app de Roborock, elige el Área con el mismo nombre.
+4. Guarda. Las habitaciones sin Área no salen en la tarjeta, y cada habitación necesita su propia Área.
+5. Recarga la tarjeta (Ctrl+F5). Los recuadros ya coinciden con las habitaciones de la app de Roborock, y los nombres e iconos salen de las Áreas.
+
+Si renombras o redibujas habitaciones en la app de Roborock, repite el paso 3. El nombre del Área es solo una etiqueta; lo que une el Área con la habitación es lo que eliges en el paso 3.
 
 ## Uso
 
@@ -74,6 +90,17 @@ mop_intensity_entity: select.roborock_xxx_mop_intensity
 mop_mode_entity: select.roborock_xxx_mop_mode
 ```
 
+## Cómo funciona la limpieza
+
+- **Toda la casa**: si no hay ninguna habitación elegida, el botón de limpiar limpia toda la casa con la potencia y el agua generales de Ajustes (y las pasadas del botón x1/x2/x3).
+- **Por habitación**: al elegir una o más habitaciones, cada una aparece en Ajustes con su propia potencia, agua y pasadas (empiezan con los valores generales y se guardan).
+- Al pulsar limpiar siempre pide confirmación.
+
+## Novedades v1.0.3
+
+- Icono propio en la cabecera de la tarjeta.
+- Se quita el interruptor "Iguales para todas / Por habitación": el modo depende de si hay habitaciones elegidas.
+
 ## Cómo funciona
 
 - **Limpieza**: el botón Limpiar llama a `vacuum.clean_area` con las Áreas elegidas. Con 2x o 3x pasadas llama a `vacuum.send_command` con `app_segment_clean` y los IDs de segmento leídos del mapeo de Áreas (la acción oficial no admite pasadas).
@@ -100,7 +127,7 @@ mop_mode_entity: select.roborock_xxx_mop_mode
 
 ## Contribuir
 
-Se aceptan incidencias y pull requests. Para añadir un idioma, añade un bloque de traducciones al diccionario `EN` del principio de `dist/roborock-cleaning-card.js` y un caso en `_lang()`.
+Se aceptan incidencias y pull requests. Para añadir un idioma, añade un bloque de traducciones al diccionario `EN` del principio de `dist/ha-cards.js` y un caso en `_lang()`.
 
 ## Licencia
 
