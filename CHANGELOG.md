@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+- Batch script: if the robot does not report `cleaning` within 5 minutes (or the state is missed), the queue no longer stops: it waits for the robot to be docked and continues with the next batch. The old script stopped silently after the first batch in that case, which could leave most selected rooms uncleaned.
+- Batch script: it now posts a Home Assistant notification (`Batch n/N sent` and `finished`) so you can see where the queue is. If a batch never starts, you can see the last one that did.
+- **You must paste the updated script** from the README into your script (Edit in YAML). Updating the card alone is not enough.
+
 ## 1.1.0
 
 - Renamed: the repository is now `acortesm/ha-roborock-vacuum-card`, the card file is `roborock-vacuum-card.js` and the card type is `custom:roborock-vacuum-card` (before: `acortesm/ha-cards`, `ha-cards.js`, `custom:roborock-cleaning-card`). The old card type still works; see the README for the upgrade steps.

@@ -152,15 +152,29 @@ sequence:
                 entity_id: "{{ vacuum }}"
               data:
                 cleaning_area_id: "{{ b.areas | default([]) }}"
+        - service: persistent_notification.create
+          data:
+            notification_id: roborock_card_progress
+            title: Roborock Vacuum Card
+            message: >-
+              Tanda {{ repeat.index }}/{{ batches | length }} enviada:
+              {{ b.names | default([]) | join(', ') }}
         - if: "{{ repeat.index < (batches | length) }}"
           then:
-            - wait_template: "{{ states(vacuum) in ['cleaning', 'returning'] }}"
-              timeout: "00:03:00"
-              continue_on_timeout: false
+            - wait_template: "{{ states(vacuum) in ['cleaning', 'returning', 'paused', 'error'] }}"
+              timeout: "00:05:00"
+              continue_on_timeout: true
             - wait_template: "{{ states(vacuum) in ['docked', 'idle'] }}"
               for: "00:02:00"
               timeout: "04:00:00"
               continue_on_timeout: false
+            - service: persistent_notification.create
+              data:
+                notification_id: roborock_card_progress
+                title: Roborock Vacuum Card
+                message: >-
+                  Tanda {{ repeat.index }}/{{ batches | length }} terminada.
+                  Empieza la siguiente.
 ```
 
 2. Guarda. Abre los ajustes del script (rueda dentada) y pon como **ID de entidad** `script.roborock_cleaning_card`. La tarjeta lo detecta por ese nombre. Si prefieres otro ID, añade `script: script.tu_nombre` a la configuración de la tarjeta.
