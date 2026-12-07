@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.2
+
+- Fixed the batch script published in 1.1.1: it used `for:` inside `wait_template`, which Home Assistant does not accept, so the script could not be saved. The end of a batch is now detected by polling: the robot must stay `docked` or `idle` for 2 minutes, with `last_changed`, and a short `docked` pause during cleaning does not count.
+- The script never starts the next batch without proof that the current one started and ended. If the robot does not report `cleaning` within 5 minutes, or reports `error`, or does not finish within 4 hours, the script stops with an error and a Home Assistant notification.
+- Validated with the real Home Assistant script schema and simulated runs (normal, start not detected, short dock pause, error). Not tested on a real robot.
+- **Paste the updated script** from the README into your script (Edit in YAML).
+
 ## 1.1.1
 
 - Batch script: if the robot does not report `cleaning` within 5 minutes (or the state is missed), the queue no longer stops: it waits for the robot to be docked and continues with the next batch. The old script stopped silently after the first batch in that case, which could leave most selected rooms uncleaned.

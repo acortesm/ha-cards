@@ -124,6 +124,7 @@ sequence:
       sequence:
         - variables:
             b: "{{ batches[repeat.index - 1] }}"
+            n: "{{ batches | length }}"
         - if: "{{ (b.fan | default('')) != '' }}"
           then:
             - service: vacuum.set_fan_speed
@@ -157,35 +158,69 @@ sequence:
                 entity_id: "{{ vacuum }}"
               data:
                 cleaning_area_id: "{{ b.areas | default([]) }}"
-        - service: persistent_notification.create
-          data:
-            notification_id: roborock_card_progress
-            title: Roborock Vacuum Card
-            message: >-
-              Batch {{ repeat.index }}/{{ batches | length }} sent:
-              {{ b.names | default([]) | join(', ') }}
-        - if: "{{ repeat.index < (batches | length) }}"
+        - wait_template: "{{ states(vacuum) in ['cleaning', 'returning', 'paused', 'error'] }}"
+          timeout: "00:05:00"
+          continue_on_timeout: true
+        - if: "{{ states(vacuum) not in ['cleaning', 'returning', 'paused', 'error'] }}"
           then:
-            - wait_template: "{{ states(vacuum) in ['cleaning', 'returning', 'paused', 'error'] }}"
-              timeout: "00:05:00"
-              continue_on_timeout: true
-            - wait_template: "{{ states(vacuum) in ['docked', 'idle'] }}"
-              for: "00:02:00"
-              timeout: "04:00:00"
-              continue_on_timeout: false
             - service: persistent_notification.create
               data:
                 notification_id: roborock_card_progress
                 title: Roborock Vacuum Card
                 message: >-
-                  Batch {{ repeat.index }}/{{ batches | length }} finished.
-                  Starting the next one.
+                  Batch {{ repeat.index }}/{{ n }} ({{ b.names | default([]) | join(', ') }}):
+                  the robot did not start cleaning. Stopped; the next batches were not sent.
+            - stop: Robot did not start cleaning
+              error: true
+        - service: persistent_notification.create
+          data:
+            notification_id: roborock_card_progress
+            title: Roborock Vacuum Card
+            message: >-
+              Batch {{ repeat.index }}/{{ n }} started: {{ b.names | default([]) | join(', ') }}
+        - if: "{{ repeat.index < n }}"
+          then:
+            - repeat:
+                while:
+                  - condition: template
+                    value_template: >-
+                      {% set st = states(vacuum) %}
+                      {% set secs = (as_timestamp(now()) - as_timestamp(states[vacuum].last_changed)) if states[vacuum] is not none else 0 %}
+                      {{ not (st == 'error' or (st in ['docked', 'idle'] and secs >= 120)) and repeat.index <= 1440 }}
+                sequence:
+                  - delay: "00:00:10"
+            - if: >-
+                {% set st = states(vacuum) %}
+                {% set secs = (as_timestamp(now()) - as_timestamp(states[vacuum].last_changed)) if states[vacuum] is not none else 0 %}
+                {{ not (st in ['docked', 'idle'] and secs >= 120) }}
+              then:
+                - service: persistent_notification.create
+                  data:
+                    notification_id: roborock_card_progress
+                    title: Roborock Vacuum Card
+                    message: >-
+                      Batch {{ repeat.index }}/{{ n }} ({{ b.names | default([]) | join(', ') }}):
+                      I could not confirm that it finished (the robot reported an error or took more than 4 hours). Stopped; the next batches were not sent.
+                - stop: Batch did not finish
+                  error: true
+            - service: persistent_notification.create
+              data:
+                notification_id: roborock_card_progress
+                title: Roborock Vacuum Card
+                message: >-
+                  Batch {{ repeat.index }}/{{ n }} finished. Starting the next one.
+          else:
+            - service: persistent_notification.create
+              data:
+                notification_id: roborock_card_progress
+                title: Roborock Vacuum Card
+                message: Last batch started. Sent all {{ n }} batches.
 ```
 
 2. Save. Open the script's settings (gear icon) and set its **entity ID** to `script.roborock_cleaning_card`. The card detects it by that name. If you prefer another entity ID, add `script: script.your_name` to the card configuration.
 3. Reload the card (Ctrl+F5). Done: the card now sends all batches to this script in one call, and they keep running with the phone locked or the page closed. The Stop and Return-to-dock buttons also stop the script.
 
-The script does exactly what the card did in the browser: for each batch it sets power and water, starts the rooms, waits until the robot reports `cleaning` and then `docked` (or `idle`) for 2 minutes, and starts the next batch. If the robot does not start, the queue stops and Home Assistant shows the script as failed.
+The script does exactly what the card did in the browser: for each batch it sets power and water, starts the rooms, waits until the robot reports `cleaning` and then `docked` (or `idle`) for 2 minutes (checked by polling), and starts the next batch. If the robot does not start, the queue stops and Home Assistant shows the script as failed.
 
 ## How cleaning works
 
@@ -214,7 +249,7 @@ The script does exactly what the card did in the browser: for each batch it sets
 - **Cleaning**: the Clean button calls `vacuum.clean_area` with the selected Areas. With 2x or 3x passes it calls `vacuum.send_command` with `app_segment_clean` and the segment IDs read from the Areas mapping (the official action does not support passes).
 - **Power and water** are robot-wide settings, not per cleaning. The card sets them when you press an option, or right before each batch in per-room mode. They keep the last values after cleaning.
 - **Off** means the option named `off` in the vacuum fan speed list and in the water select.
-- **Per-room batches**: the card groups rooms with the same power, water and passes. With the optional `script.roborock_cleaning_card`, the card sends all batches to that script in one call and Home Assistant runs them: for each batch it sets power and water, starts cleaning, waits until the robot reports `cleaning` and then `docked` (or `idle`) for 2 minutes, and starts the next batch. Without the script, the card does the same from the browser tab.
+- **Per-room batches**: the card groups rooms with the same power, water and passes. With the optional `script.roborock_cleaning_card`, the card sends all batches to that script in one call and Home Assistant runs them: for each batch it sets power and water, starts cleaning, waits until the robot reports `cleaning` and then `docked` (or `idle`) for 2 minutes (checked by polling), and starts the next batch. Without the script, the card does the same from the browser tab.
 
 ## Limitations
 

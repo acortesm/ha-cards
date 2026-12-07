@@ -1,4 +1,4 @@
-/*! roborock-vacuum-card v1.1.1 | MIT | https://github.com/acortesm/ha-roborock-vacuum-card */
+/*! roborock-vacuum-card v1.1.2 | MIT | https://github.com/acortesm/ha-roborock-vacuum-card */
 const EN = {
  "Aspirar y fregar": "Vacuum and mop",
  "Solo aspirar": "Vacuum only",
@@ -468,4 +468,4 @@ if (!customElements.get("roborock-cleaning-card")) {
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "roborock-vacuum-card", name: "Roborock Vacuum Card", description: "Clean Roborock rooms from HA Areas, with per-room settings, confirmation and bilingual UI (EN/ES)" });
 
-console.info("%c ROBOROCK-VACUUM-CARD %c v1.1.1 ", "color:#fff;background:#03a9f4;font-weight:700", "color:#03a9f4;background:#fff");
+console.info("%c ROBOROCK-VACUUM-CARD %c v1.1.2 ", "color:#fff;background:#03a9f4;font-weight:700", "color:#03a9f4;background:#fff");

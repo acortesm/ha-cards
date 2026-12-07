@@ -110,7 +110,7 @@ Cuando limpias varias habitaciones con presets distintos, la tarjeta las ejecuta
 1. **Ajustes > Automatizaciones y escenas > Scripts > + Añadir script** (abajo a la derecha). En el script nuevo, abre el menú de tres puntos (arriba a la derecha) y elige **Editar en YAML**. Borra lo que haya y pega:
 
 ```yaml
-alias: Roborock Vacuum Card - tandas
+alias: Roborock Vacuum Card - batches
 icon: mdi:robot-vacuum
 mode: single
 sequence:
@@ -119,6 +119,7 @@ sequence:
       sequence:
         - variables:
             b: "{{ batches[repeat.index - 1] }}"
+            n: "{{ batches | length }}"
         - if: "{{ (b.fan | default('')) != '' }}"
           then:
             - service: vacuum.set_fan_speed
@@ -152,29 +153,63 @@ sequence:
                 entity_id: "{{ vacuum }}"
               data:
                 cleaning_area_id: "{{ b.areas | default([]) }}"
-        - service: persistent_notification.create
-          data:
-            notification_id: roborock_card_progress
-            title: Roborock Vacuum Card
-            message: >-
-              Tanda {{ repeat.index }}/{{ batches | length }} enviada:
-              {{ b.names | default([]) | join(', ') }}
-        - if: "{{ repeat.index < (batches | length) }}"
+        - wait_template: "{{ states(vacuum) in ['cleaning', 'returning', 'paused', 'error'] }}"
+          timeout: "00:05:00"
+          continue_on_timeout: true
+        - if: "{{ states(vacuum) not in ['cleaning', 'returning', 'paused', 'error'] }}"
           then:
-            - wait_template: "{{ states(vacuum) in ['cleaning', 'returning', 'paused', 'error'] }}"
-              timeout: "00:05:00"
-              continue_on_timeout: true
-            - wait_template: "{{ states(vacuum) in ['docked', 'idle'] }}"
-              for: "00:02:00"
-              timeout: "04:00:00"
-              continue_on_timeout: false
             - service: persistent_notification.create
               data:
                 notification_id: roborock_card_progress
                 title: Roborock Vacuum Card
                 message: >-
-                  Tanda {{ repeat.index }}/{{ batches | length }} terminada.
-                  Empieza la siguiente.
+                  Batch {{ repeat.index }}/{{ n }} ({{ b.names | default([]) | join(', ') }}):
+                  the robot did not start cleaning. Stopped; the next batches were not sent.
+            - stop: Robot did not start cleaning
+              error: true
+        - service: persistent_notification.create
+          data:
+            notification_id: roborock_card_progress
+            title: Roborock Vacuum Card
+            message: >-
+              Batch {{ repeat.index }}/{{ n }} started: {{ b.names | default([]) | join(', ') }}
+        - if: "{{ repeat.index < n }}"
+          then:
+            - repeat:
+                while:
+                  - condition: template
+                    value_template: >-
+                      {% set st = states(vacuum) %}
+                      {% set secs = (as_timestamp(now()) - as_timestamp(states[vacuum].last_changed)) if states[vacuum] is not none else 0 %}
+                      {{ not (st == 'error' or (st in ['docked', 'idle'] and secs >= 120)) and repeat.index <= 1440 }}
+                sequence:
+                  - delay: "00:00:10"
+            - if: >-
+                {% set st = states(vacuum) %}
+                {% set secs = (as_timestamp(now()) - as_timestamp(states[vacuum].last_changed)) if states[vacuum] is not none else 0 %}
+                {{ not (st in ['docked', 'idle'] and secs >= 120) }}
+              then:
+                - service: persistent_notification.create
+                  data:
+                    notification_id: roborock_card_progress
+                    title: Roborock Vacuum Card
+                    message: >-
+                      Batch {{ repeat.index }}/{{ n }} ({{ b.names | default([]) | join(', ') }}):
+                      I could not confirm that it finished (the robot reported an error or took more than 4 hours). Stopped; the next batches were not sent.
+                - stop: Batch did not finish
+                  error: true
+            - service: persistent_notification.create
+              data:
+                notification_id: roborock_card_progress
+                title: Roborock Vacuum Card
+                message: >-
+                  Batch {{ repeat.index }}/{{ n }} finished. Starting the next one.
+          else:
+            - service: persistent_notification.create
+              data:
+                notification_id: roborock_card_progress
+                title: Roborock Vacuum Card
+                message: Last batch started. Sent all {{ n }} batches.
 ```
 
 2. Guarda. Abre los ajustes del script (rueda dentada) y pon como **ID de entidad** `script.roborock_cleaning_card`. La tarjeta lo detecta por ese nombre. Si prefieres otro ID, añade `script: script.tu_nombre` a la configuración de la tarjeta.
