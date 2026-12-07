@@ -1,4 +1,4 @@
-/*! roborock-cleaning-card v1.0.3 | MIT | https://github.com/acortesm/roborock-cleaning-card */
+/*! roborock-cleaning-card v1.0.4 | MIT | https://github.com/acortesm/ha-cards */
 const EN = {
  "Aspirar y fregar": "Vacuum and mop",
  "Solo aspirar": "Vacuum only",
@@ -54,6 +54,9 @@ const EN = {
  "El robot empezará ahora.": "The robot will start now.",
  "No pude leer los IDs de habitación; limpio 1 pasada.": "Could not read the room segment IDs; cleaning 1 pass.",
  "Cancelado: no se lanzan las tandas siguientes.": "Cancelled: the next batches will not run.",
+ "Las tandas se ejecutan en Home Assistant: siguen aunque cierres esta página.": "Batches run in Home Assistant: they keep going even if you close this page.",
+ "Las tandas se controlan desde esta página: mantén la app abierta y el teléfono desbloqueado hasta que termine.": "Batches are driven from this page: keep the app open and the phone unlocked until it finishes.",
+ "Tandas en marcha en Home Assistant": "Batches running in Home Assistant",
  "El robot no empezó a limpiar: paro las tandas siguientes.": "The robot did not start cleaning: stopping the next batches.",
  "No pude confirmar que terminara: paro las tandas siguientes.": "Could not confirm it finished: stopping the next batches.",
  "sin potencia ni agua": "no power or water",
@@ -99,7 +102,7 @@ class RoborockRoomCard extends HTMLElement {
     const h = this._hass, s = h.states[this._c.entity];
     const st = (id) => (id && h.states[id] ? h.states[id].state : "");
     return [s && s.state, s && s.attributes.fan_speed, this._battery(),
-      st(this._mopInt()), st(this._mopMode()), st(this._mapEnt()), ((h.states[this._mapEnt()] || {}).attributes || {}).entity_picture, JSON.stringify(this._map),
+      st(this._mopInt()), st(this._mopMode()), st(this._mapEnt()), st(this._scriptEnt()), ((h.states[this._mapEnt()] || {}).attributes || {}).entity_picture, JSON.stringify(this._map),
       Object.values(this._statIds()).map((id) => st(id)).join(",")].join("|");
   }
   _battery() {
@@ -122,6 +125,11 @@ class RoborockRoomCard extends HTMLElement {
     if (this._c.map_entity) return this._c.map_entity;
     const pre = "image." + this._prefix();
     return Object.keys(this._hass.states).filter((k) => k.indexOf(pre) === 0).sort()[0] || null;
+  }
+  _scriptEnt() {
+    if (this._c.script) return this._c.script;
+    const id = "script.roborock_cleaning_card";
+    return this._hass && this._hass.states[id] ? id : null;
   }
   _mopInt() { return this._find("select", ["mop_intensity", "water_flow"], this._c.mop_intensity_entity); }
   _mopMode() { return this._find("select", ["mop_mode", "mop_route"], this._c.mop_mode_entity); }
@@ -250,6 +258,7 @@ class RoborockRoomCard extends HTMLElement {
     const vacOn = fans.length ? !isOff(fan) : true, mopOn = wid ? !isOff(wcur) : false;
     const modeTxt = this._mname(fan, wid ? wcur : "");
     const groups = this._groups(areas); this._grp = groups;
+    const se = this._scriptEnt(); const scriptOn = !!(se && h.states[se] && h.states[se].state === "on");
     const perRoom = this._sel.size > 0;
     const canGo = !this._running && (perRoom ? groups.every((g) => this._mname(g.fan, g.water)) : (vacOn || mopOn)); this._canGo = canGo;
     const lst = (a) => a.length > 1 ? a.slice(0, -1).join(", ") + ` ${this._i("y")} ` + a[a.length - 1] : a[0] || "";
@@ -343,11 +352,11 @@ ${!perRoom ? `<button class="pill" data-passes title="${this._i("Pasadas")}" ari
 <div class="ddbar"><button class="ddb ${this._panel === "rooms" ? "on" : ""}" data-rail="rooms" aria-label="${this._i("Habitaciones")}"><ha-icon icon="mdi:floor-plan"></ha-icon><span>${this._i("Habitaciones")}</span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></button><button class="ddb ${this._panel === "settings" ? "on" : ""}" data-rail="settings" aria-label="${this._i("Ajustes")}"><ha-icon icon="mdi:tune-variant"></ha-icon><span>${this._i("Ajustes")}</span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></button></div>
 ${this._panel === "rooms" ? `<div class="ddpanel"><div class="ph"><ha-icon icon="mdi:floor-plan"></ha-icon>${this._i("Habitaciones")}</div><div class="pgrid">${areas.map((a) => `<button class="ptile ${this._sel.has(a.id) ? "on" : ""}" data-area="${a.id}"><ha-icon icon="${a.icon}"></ha-icon><span>${a.name}</span></button>`).join("") || `<div class="sub2">${this._i("No hay Áreas asignadas al aspirador.")}</div>`}</div><div class="hint">${this._i("Toca las habitaciones para elegir dónde limpiar")}. ${this._i("Sin ninguna elegida, limpia toda la casa")}.</div></div>` : ""}
 ${this._panel === "settings" ? `<div class="ddpanel"><div class="ph"><ha-icon icon="mdi:tune-variant"></ha-icon>${this._i("Ajustes")}</div>${perRoom ? `<div class="lbl">${this._i("Potencia y agua de cada habitación (se guardan)")}</div>${roomRows}` : `${fans.length ? this._fold("fan", `${this._ic("fan", fan)}<span>${this._i("Potencia")}: <b>${this._tr(fan)}</b></span>`, this._chips(null, fansD, fan, "fan")) : ""}${wid ? this._fold("water", `${this._ic("water", wcur)}<span>${this._i("Agua")}: <b>${this._tr(wcur)}</b></span>`, this._chips(null, wopts, wcur, "water")) : ""}`}${rid && mopOn ? `<details data-f="adv" ${this._open.adv ? "open" : ""}><summary>${this._i("Más ajustes")}</summary>${this._chips(this._i("Ruta de fregado"), ropts, rcur, "route")}</details>` : ""}</div>` : ""}
-<div class="mode">${this._prog ? this._prog : perRoom ? (grpTxt || "") : (modeTxt ? this._i("Toda la casa") + ": " + modeTxt : this._i("Potencia y agua apagadas: sube alguna para limpiar"))}</div>
+<div class="mode">${this._prog ? this._prog : scriptOn ? this._i("Tandas en marcha en Home Assistant") : perRoom ? (grpTxt || "") : (modeTxt ? this._i("Toda la casa") + ": " + modeTxt : this._i("Potencia y agua apagadas: sube alguna para limpiar"))}</div>
 <div class="stats">${cells.map((c) => `<div class="cell"><div class="cl">${c.l}</div><div class="cv">${c.svg ? c.svg : `<ha-icon icon="${c.i}"></ha-icon>`}<span>${c.v}</span></div></div>`).join("")}</div>
 ${this._msg ? `<div class="msg">${this._msg}</div>` : ""}
 </ha-card>
-${this._confirm ? `<div class="ov" data-ov><div class="dlg"><h3>${perRoom ? (this._lang() === "en" ? "Clean " + joined + "?" : "¿Limpiar " + joined + "?") : (this._lang() === "en" ? "Clean all rooms?" : "¿Limpiar toda la casa?")}</h3><div class="sub">${perRoom ? grpTxt + ". " + (groups.length > 1 ? this._i("Irá por tandas, esperando a que termine cada una. ") : "") : (modeTxt ? this._i("Toda la casa") + ": " + modeTxt : this._i("Potencia y agua apagadas: sube alguna para limpiar")) + ". " + (this._passes > 1 ? this._passes + " " + this._i("pasadas") + ". " : "")}${this._i("El robot empezará ahora.")}</div><div class="b"><button data-no>${this._lang() === "en" ? "Cancel" : "Cancelar"}</button><button class="ok" data-yes>${this._i("Limpiar")}</button></div></div></div>` : ""}`;
+${this._confirm ? `<div class="ov" data-ov><div class="dlg"><h3>${perRoom ? (this._lang() === "en" ? "Clean " + joined + "?" : "¿Limpiar " + joined + "?") : (this._lang() === "en" ? "Clean all rooms?" : "¿Limpiar toda la casa?")}</h3><div class="sub">${perRoom ? grpTxt + ". " + (groups.length > 1 ? this._i("Irá por tandas, esperando a que termine cada una. ") + (se ? this._i("Las tandas se ejecutan en Home Assistant: siguen aunque cierres esta página.") : this._i("Las tandas se controlan desde esta página: mantén la app abierta y el teléfono desbloqueado hasta que termine.")) : "") : (modeTxt ? this._i("Toda la casa") + ": " + modeTxt : this._i("Potencia y agua apagadas: sube alguna para limpiar")) + ". " + (this._passes > 1 ? this._passes + " " + this._i("pasadas") + ". " : "")}${this._i("El robot empezará ahora.")}</div><div class="b"><button data-no>${this._lang() === "en" ? "Cancel" : "Cancelar"}</button><button class="ok" data-yes>${this._i("Limpiar")}</button></div></div></div>` : ""}`;
     this._bind();
   }
   _bind() {
@@ -372,7 +381,11 @@ ${this._confirm ? `<div class="ov" data-ov><div class="dlg"><h3>${perRoom ? (thi
     on("[data-yes]", () => this._start());
     on("[data-act]", (e) => {
       const a = e.dataset.act, st = this._hass.states[this._c.entity].state;
-      if (a === "stop" || a === "dock") this._cancel = true;
+      if (a === "stop" || a === "dock") {
+        this._cancel = true;
+        const se = this._scriptEnt();
+        if (se && this._hass.states[se] && this._hass.states[se].state === "on") this._hass.callService("script", "turn_off", { entity_id: se });
+      }
       const svc = a === "pause" ? (st === "cleaning" ? "pause" : "start") : a === "stop" ? "stop" : "return_to_base";
       this._hass.callService("vacuum", svc, { entity_id: this._c.entity });
     });
@@ -403,6 +416,20 @@ ${this._confirm ? `<div class="ov" data-ov><div class="dlg"><h3>${perRoom ? (thi
         }
       } else {
         const gs = this._grp.map((g) => Object.assign({}, g));
+        const scriptEnt = this._scriptEnt();
+        if (gs.length > 1 && scriptEnt) {
+          this._prog = this._i("Tandas en marcha en Home Assistant"); this._render();
+          const w0 = this._mopInt();
+          const batches = gs.map((g) => {
+            let seg = [];
+            g.ids.forEach((id) => { if (this._map && this._map[id]) seg = seg.concat(this._map[id]); });
+            return { names: g.names, areas: g.ids, segments: seg.map(Number), fan: g.fan || "", water: g.water || "", passes: g.passes || 1 };
+          });
+          const vars = { vacuum: ent, batches: batches };
+          if (w0) vars.water_select = w0;
+          await h.callService("script", "turn_on", { entity_id: scriptEnt, variables: vars });
+          this._msg = this._i("Las tandas se ejecutan en Home Assistant: siguen aunque cierres esta página.");
+        } else
         for (let i = 0; i < gs.length; i++) {
           const g = gs[i];
           this._prog = `${this._i("Tanda")} ${i + 1}/${gs.length}: ${g.names.join(", ")}`; this._render();
@@ -435,4 +462,4 @@ customElements.define("roborock-cleaning-card", RoborockRoomCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "roborock-cleaning-card", name: "Roborock Cleaning Card", description: "Clean Roborock rooms from HA Areas, with per-room settings, confirmation and bilingual UI (EN/ES)" });
 
-console.info("%c ROBOROCK-CLEANING-CARD %c v1.0.3 ", "color:#fff;background:#03a9f4;font-weight:700", "color:#03a9f4;background:#fff");
+console.info("%c ROBOROCK-CLEANING-CARD %c v1.0.4 ", "color:#fff;background:#03a9f4;font-weight:700", "color:#03a9f4;background:#fff");

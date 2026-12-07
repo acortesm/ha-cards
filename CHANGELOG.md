@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4
+
+- Per-room batches can run in Home Assistant instead of the browser: with the optional script `script.roborock_cleaning_card` (or the `script` option), the card hands all batches to that script in one call and they keep running with the phone locked or the page closed. Without the script, the old browser-driven batches remain and the confirmation dialog warns to keep the app open and the phone unlocked.
+- The card shows "Batches running in Home Assistant" while the script is running.
+- Stop and Return to dock also stop a running batch script.
+
 ## 1.0.0
 
 - First public release.

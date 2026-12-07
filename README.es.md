@@ -15,7 +15,7 @@ Tarjeta de Lovelace para Home Assistant que limpia **las habitaciones de tu Robo
 - Recuadros de habitación a partir de las Áreas mapeadas en la integración de Roborock ("Map vacuum segments to areas"). Cada recuadro muestra el nombre del Área y el icono que le pusiste. Se pueden elegir una o varias habitaciones.
 - Botones de **potencia** y **agua** con iconos por nivel (barras y una gota que se llena). Las dos secciones se pliegan y muestran el valor actual en el título, por ejemplo `Potencia: Equilibrado`.
 - El modo de limpieza sale de la potencia y el agua: potencia con agua apagada es solo aspirar, las dos encendidas es aspirar y fregar, potencia apagada con agua es solo fregar. Con las dos apagadas el botón Limpiar se desactiva.
-- **Presets por habitación**: cada habitación puede tener su potencia, agua y pasadas (1x, 2x, 3x). Los presets se guardan en los datos de usuario de Home Assistant. Las habitaciones con presets distintos se limpian por tandas, una tras otra.
+- **Presets por habitación**: cada habitación puede tener su potencia, agua y pasadas (1x, 2x, 3x). Los presets se guardan en los datos de usuario de Home Assistant. Las habitaciones con presets distintos se limpian por tandas, una tras otra. Con el script opcional de abajo, las tandas corren en el propio Home Assistant: siguen aunque bloquees el móvil o cierres la página.
 - Diálogo de confirmación antes de limpiar ("¿Limpiar Cocina y Salón?").
 - Pausa/reanudar, parar y volver a la base como botones de icono.
 - Mapa de la entidad de imagen oficial, al final de la tarjeta.
@@ -78,6 +78,7 @@ Cambia la entidad por la de tu aspirador. Si añades la tarjeta desde el selecto
 | `map_entity` | no | primera `image.<aspirador>_*` | La entidad de imagen del mapa. Indícala si tienes varios mapas. |
 | `mop_intensity_entity` | no | `select.<aspirador>_mop_intensity` | Entidad select del nivel de agua. |
 | `mop_mode_entity` | no | `select.<aspirador>_mop_mode` | Entidad select de la ruta de fregado. |
+| `script` | no | detecta `script.roborock_cleaning_card` | Script que ejecuta las tandas por habitación en Home Assistant (ver abajo). |
 
 Ejemplo con todas las opciones:
 
@@ -88,13 +89,85 @@ language: es
 map_entity: image.roborock_xxx_planta_baja
 mop_intensity_entity: select.roborock_xxx_mop_intensity
 mop_mode_entity: select.roborock_xxx_mop_mode
+script: script.roborock_cleaning_card
 ```
+
+## Opcional: las tandas corren en Home Assistant (recomendado)
+
+Cuando limpias varias habitaciones con presets distintos, la tarjeta las ejecuta por tandas (un grupo de habitaciones y luego el siguiente). Sin este script, las tandas las controla la pestaña del navegador, así que bloquear el móvil o cerrar la página detiene las tandas que no han empezado. Con esta configuración de una sola vez, la tarjeta entrega las tandas a Home Assistant y terminan haga lo que haga tu móvil.
+
+1. **Ajustes > Automatizaciones y escenas > Scripts > + Añadir script** (abajo a la derecha). En el script nuevo, abre el menú de tres puntos (arriba a la derecha) y elige **Editar en YAML**. Borra lo que haya y pega:
+
+```yaml
+alias: Roborock Cleaning Card - tandas
+icon: mdi:robot-vacuum
+mode: single
+sequence:
+  - repeat:
+      count: "{{ batches | length }}"
+      sequence:
+        - variables:
+            b: "{{ batches[repeat.index - 1] }}"
+        - if: "{{ (b.fan | default('')) != '' }}"
+          then:
+            - service: vacuum.set_fan_speed
+              target:
+                entity_id: "{{ vacuum }}"
+              data:
+                fan_speed: "{{ b.fan }}"
+              continue_on_error: true
+        - if: "{{ (water_select | default('')) != '' and (b.water | default('')) != '' }}"
+          then:
+            - service: select.select_option
+              target:
+                entity_id: "{{ water_select }}"
+              data:
+                option: "{{ b.water }}"
+              continue_on_error: true
+        - delay: "00:00:02"
+        - if: "{{ (b.segments | default([])) | count > 0 }}"
+          then:
+            - service: vacuum.send_command
+              target:
+                entity_id: "{{ vacuum }}"
+              data:
+                command: app_segment_clean
+                params:
+                  - segments: "{{ b.segments }}"
+                    repeat: "{{ (b.passes | default(1)) | int(1) }}"
+          else:
+            - service: vacuum.clean_area
+              target:
+                entity_id: "{{ vacuum }}"
+              data:
+                cleaning_area_id: "{{ b.areas | default([]) }}"
+        - if: "{{ repeat.index < (batches | length) }}"
+          then:
+            - wait_template: "{{ states(vacuum) in ['cleaning', 'returning'] }}"
+              timeout: "00:03:00"
+              continue_on_timeout: false
+            - wait_template: "{{ states(vacuum) in ['docked', 'idle'] }}"
+              for: "00:02:00"
+              timeout: "04:00:00"
+              continue_on_timeout: false
+```
+
+2. Guarda. Abre los ajustes del script (rueda dentada) y pon como **ID de entidad** `script.roborock_cleaning_card`. La tarjeta lo detecta por ese nombre. Si prefieres otro ID, añade `script: script.tu_nombre` a la configuración de la tarjeta.
+3. Recarga la tarjeta (Ctrl+F5). Listo: la tarjeta envía todas las tandas a este script en una sola llamada y siguen aunque bloquees el móvil o cierres la página. Los botones Parar y Volver a la base también paran el script.
+
+El script hace justo lo que hacía la tarjeta en el navegador: para cada tanda fija potencia y agua, lanza las habitaciones, espera a que el robot pase a `cleaning` y luego a `docked` (o `idle`) durante 2 minutos, y lanza la siguiente. Si el robot no empieza, la cola se detiene y Home Assistant muestra el script como fallido.
 
 ## Cómo funciona la limpieza
 
 - **Toda la casa**: si no hay ninguna habitación elegida, el botón de limpiar limpia toda la casa con la potencia y el agua generales de Ajustes (y las pasadas del botón x1/x2/x3).
 - **Por habitación**: al elegir una o más habitaciones, cada una aparece en Ajustes con su propia potencia, agua y pasadas (empiezan con los valores generales y se guardan).
 - Al pulsar limpiar siempre pide confirmación.
+
+## Novedades v1.0.4
+
+- Las tandas por habitación pueden correr en Home Assistant en vez del navegador: con el script opcional de arriba, siguen aunque bloquees el móvil o cierres la página.
+- El diálogo de confirmación avisa cuando las tandas aún corren desde el navegador (script sin configurar) y pide mantener la app abierta y el móvil desbloqueado.
+- Parar y Volver a la base también detienen el script de tandas en marcha.
 
 ## Novedades v1.0.3
 
@@ -106,12 +179,12 @@ mop_mode_entity: select.roborock_xxx_mop_mode
 - **Limpieza**: el botón Limpiar llama a `vacuum.clean_area` con las Áreas elegidas. Con 2x o 3x pasadas llama a `vacuum.send_command` con `app_segment_clean` y los IDs de segmento leídos del mapeo de Áreas (la acción oficial no admite pasadas).
 - **Potencia y agua** son ajustes del robot, no de cada limpieza. La tarjeta los aplica al pulsar una opción, o justo antes de cada tanda en el modo por habitación. Tras limpiar se quedan con los últimos valores.
 - **Apagado** es la opción llamada `off` en la lista de potencias del aspirador y en el select de agua.
-- **Tandas por habitación**: la tarjeta agrupa las habitaciones con la misma potencia, agua y pasadas. Para cada tanda fija potencia y agua, lanza la limpieza, espera a que el robot pase a `cleaning` y luego a `docked`, y lanza la siguiente.
+- **Tandas por habitación**: la tarjeta agrupa las habitaciones con la misma potencia, agua y pasadas. Con el `script.roborock_cleaning_card` opcional, la tarjeta envía todas las tandas a ese script en una sola llamada y Home Assistant las ejecuta: para cada tanda fija potencia y agua, lanza la limpieza, espera a que el robot pase a `cleaning` y luego a `docked` (o `idle`) durante 2 minutos, y lanza la siguiente. Sin el script, la tarjeta hace lo mismo desde la pestaña del navegador.
 
 ## Limitaciones
 
-- Las tandas las controla la pestaña del navegador. Si cierras o recargas la página, o el móvil suspende la app, las tandas que no han empezado no se lanzan. La tanda en curso termina.
-- El final de una tanda se detecta cuando el estado del aspirador pasa de `cleaning` a `docked`. Si tu robot termina en otro estado, la cola se para y la tarjeta lo avisa.
+- Sin el script opcional, las tandas las controla la pestaña del navegador. Si cierras o recargas la página, o el móvil suspende la app, las tandas que no han empezado no se lanzan. La tanda en curso termina. El diálogo de confirmación avisa en ese caso. Con el script, las tandas corren en Home Assistant y no dependen del navegador.
+- El final de una tanda se detecta cuando el estado del aspirador pasa de `cleaning` a `docked` (en el script: `docked` o `idle` durante 2 minutos). Si tu robot termina en otro estado, la cola se para y la tarjeta o Home Assistant lo avisa. Si tu base lava la mopa a mitad de limpieza y esa pausa aparece como `docked` más de 2 minutos, la siguiente tanda puede lanzarse antes de tiempo.
 - El robot vuelve a la base entre tandas.
 - Los presets se guardan con `frontend/set_user_data` (por usuario de Home Assistant, compartidos entre tus dispositivos), con una copia en el almacenamiento local del navegador.
 - Las pasadas 2x y 3x dependen de `app_segment_clean` y de los IDs de segmento del mapeo de Áreas. Si no se pueden leer, la tarjeta limpia una pasada y lo avisa. Este comando no es una acción documentada de Home Assistant y puede comportarse distinto según el firmware.
