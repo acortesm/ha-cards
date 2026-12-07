@@ -1,4 +1,4 @@
-/*! roborock-cleaning-card v1.0.4 | MIT | https://github.com/acortesm/ha-cards */
+/*! roborock-vacuum-card v1.1.0 | MIT | https://github.com/acortesm/ha-roborock-vacuum-card */
 const EN = {
  "Aspirar y fregar": "Vacuum and mop",
  "Solo aspirar": "Vacuum only",
@@ -458,8 +458,14 @@ ${this._confirm ? `<div class="ov" data-ov><div class="dlg"><h3>${perRoom ? (thi
     this._running = false; this._prog = ""; this._render();
   }
 }
-customElements.define("roborock-cleaning-card", RoborockRoomCard);
+if (!customElements.get("roborock-vacuum-card")) customElements.define("roborock-vacuum-card", RoborockRoomCard);
+// Backwards compatibility: up to v1.0.4 the card was "roborock-cleaning-card". Keep the old element name working
+// (a subclass, because one constructor can only be registered under one name).
+if (!customElements.get("roborock-cleaning-card")) {
+  class RoborockCleaningCardCompat extends RoborockRoomCard {}
+  customElements.define("roborock-cleaning-card", RoborockCleaningCardCompat);
+}
 window.customCards = window.customCards || [];
-window.customCards.push({ type: "roborock-cleaning-card", name: "Roborock Cleaning Card", description: "Clean Roborock rooms from HA Areas, with per-room settings, confirmation and bilingual UI (EN/ES)" });
+window.customCards.push({ type: "roborock-vacuum-card", name: "Roborock Vacuum Card", description: "Clean Roborock rooms from HA Areas, with per-room settings, confirmation and bilingual UI (EN/ES)" });
 
-console.info("%c ROBOROCK-CLEANING-CARD %c v1.0.4 ", "color:#fff;background:#03a9f4;font-weight:700", "color:#03a9f4;background:#fff");
+console.info("%c ROBOROCK-VACUUM-CARD %c v1.1.0 ", "color:#fff;background:#03a9f4;font-weight:700", "color:#03a9f4;background:#fff");

@@ -1,10 +1,12 @@
 <p align="center">
-  <img src="logo.png" width="160" alt="Roborock Cleaning Card">
+  <img src="logo.png" width="160" alt="Roborock Vacuum Card">
 </p>
 
-# Roborock Cleaning Card
+# Roborock Vacuum Card
 
 [English](README.md) | [Español](README.es.md)
+
+> **Renombrada en v1.1.0:** este repositorio era `acortesm/ha-cards` y la tarjeta era `custom:roborock-cleaning-card` (archivo `ha-cards.js`). El tipo antiguo sigue funcionando. Si instalaste la tarjeta antes del cambio, mira [Actualizar desde ha-cards](#actualizar-desde-ha-cards-v10x).
 
 Tarjeta de Lovelace para Home Assistant que limpia **las habitaciones de tu Roborock elegidas desde las Áreas de Home Assistant**, con confirmación antes de que el robot empiece. Usa solo la **integración oficial de Roborock**. Sin integraciones personalizadas ni dependencias.
 
@@ -33,18 +35,27 @@ Tarjeta de Lovelace para Home Assistant que limpia **las habitaciones de tu Robo
 
 1. En Home Assistant abre **HACS** (su tienda se llama ahora **Marketplace**).
 2. Menú de tres puntos (arriba a la derecha) > **Repositorios personalizados** (en algunas versiones de HACS la opción se llama **Añadir desde un enlace de GitHub**).
-3. Repositorio: `https://github.com/acortesm/ha-cards`. Tipo (categoría): **Panel** (Dashboard). Pulsa **Añadir**.
-4. Busca **Roborock Cleaning Card** en el **Marketplace** de HACS (la tienda de HACS) y pulsa **Descargar**.
+3. Repositorio: `https://github.com/acortesm/ha-roborock-vacuum-card`. Tipo (categoría): **Panel** (Dashboard). Pulsa **Añadir**.
+4. Busca **Roborock Vacuum Card** en el **Marketplace** de HACS (la tienda de HACS) y pulsa **Descargar**.
 5. Recarga el navegador (Ctrl+F5). HACS añade el recurso del panel solo. Si no lo hace, añádelo a mano (ver abajo).
 
-Cuando se publica una versión nueva (un tag nuevo, por ejemplo v1.0.4), HACS la detecta y Home Assistant la muestra en **Ajustes > Actualizaciones**. Pulsa **Actualizar** y recarga el navegador (Ctrl+F5).
+Cuando se publica una versión nueva (un tag nuevo, por ejemplo v1.1.0), HACS la detecta y Home Assistant la muestra en **Ajustes > Actualizaciones**. Pulsa **Actualizar** y recarga el navegador (Ctrl+F5).
 
 ### Manual
 
-1. Descarga `ha-cards.js` de la [última versión](https://github.com/acortesm/ha-cards/releases/latest).
-2. Cópialo a `/config/www/ha-cards.js`.
-3. **Ajustes > Paneles > tres puntos > Recursos** (activa el Modo avanzado en tu perfil si no sale). Añade la URL `/local/ha-cards.js` como **Módulo JavaScript**.
+1. Descarga `roborock-vacuum-card.js` de la [última versión](https://github.com/acortesm/ha-roborock-vacuum-card/releases/latest) (está dentro de la carpeta `dist/` del tag).
+2. Cópialo a `/config/www/roborock-vacuum-card.js`.
+3. **Ajustes > Paneles > tres puntos > Recursos** (activa el Modo avanzado en tu perfil si no sale). Añade la URL `/local/roborock-vacuum-card.js` como **Módulo JavaScript**.
 4. Recarga el navegador (Ctrl+F5).
+
+### Actualizar desde ha-cards (v1.0.x)
+
+El repositorio y la tarjeta se renombraron en v1.1.0 (`ha-cards` a `ha-roborock-vacuum-card`, `roborock-cleaning-card` a `roborock-vacuum-card`). No cambia nada más.
+
+1. Actualiza desde **Ajustes > Actualizaciones** como siempre. Si HACS no ofrece la actualización o muestra el repositorio como no disponible: **HACS > tres puntos > Repositorios personalizados**, quita `acortesm/ha-cards`, añade `https://github.com/acortesm/ha-roborock-vacuum-card` (tipo **Panel**) y actualiza.
+2. Recarga el navegador (Ctrl+F5). HACS cambia solo el recurso del panel a `/hacsfiles/ha-roborock-vacuum-card/roborock-vacuum-card.js`; si lo añadiste a mano, cambia su URL.
+3. Las tarjetas con `type: custom:roborock-vacuum-card` siguen funcionando. Cambia el tipo a `custom:roborock-vacuum-card` la próxima vez que edites el panel.
+4. El script opcional `script.roborock_cleaning_card` mantiene su nombre; no hay que tocar nada.
 
 ## Asocia las Áreas de Home Assistant a las habitaciones de tu Roborock
 
@@ -63,7 +74,7 @@ Si renombras o redibujas habitaciones en la app de Roborock, repite el paso 3. E
 Añade una tarjeta, elige **Manual** y pega:
 
 ```yaml
-type: custom:roborock-cleaning-card
+type: custom:roborock-vacuum-card
 entity: vacuum.roborock_xxx
 ```
 
@@ -83,7 +94,7 @@ Cambia la entidad por la de tu aspirador. Si añades la tarjeta desde el selecto
 Ejemplo con todas las opciones:
 
 ```yaml
-type: custom:roborock-cleaning-card
+type: custom:roborock-vacuum-card
 entity: vacuum.roborock_xxx
 language: es
 map_entity: image.roborock_xxx_planta_baja
@@ -99,7 +110,7 @@ Cuando limpias varias habitaciones con presets distintos, la tarjeta las ejecuta
 1. **Ajustes > Automatizaciones y escenas > Scripts > + Añadir script** (abajo a la derecha). En el script nuevo, abre el menú de tres puntos (arriba a la derecha) y elige **Editar en YAML**. Borra lo que haya y pega:
 
 ```yaml
-alias: Roborock Cleaning Card - tandas
+alias: Roborock Vacuum Card - tandas
 icon: mdi:robot-vacuum
 mode: single
 sequence:
@@ -163,6 +174,11 @@ El script hace justo lo que hacía la tarjeta en el navegador: para cada tanda f
 - **Por habitación**: al elegir una o más habitaciones, cada una aparece en Ajustes con su propia potencia, agua y pasadas (empiezan con los valores generales y se guardan).
 - Al pulsar limpiar siempre pide confirmación.
 
+## Novedades v1.1.0
+
+- Se renombraron el repositorio, el archivo y el tipo de la tarjeta a `ha-roborock-vacuum-card` / `roborock-vacuum-card.js` / `custom:roborock-vacuum-card`. El tipo antiguo `custom:roborock-cleaning-card` sigue funcionando. Ver [Actualizar desde ha-cards](#actualizar-desde-ha-cards-v10x).
+- Sin cambios de funcionalidad desde v1.0.4.
+
 ## Novedades v1.0.4
 
 - Las tandas por habitación pueden correr en Home Assistant en vez del navegador: con el script opcional de arriba, siguen aunque bloquees el móvil o cierres la página.
@@ -193,14 +209,14 @@ El script hace justo lo que hacía la tarjeta en el navegador: para cada tanda f
 
 ## Solución de problemas
 
-- **La tarjeta no carga**: revisa la URL del recurso y recarga con Ctrl+F5. Abre la consola del navegador y busca `ROBOROCK-CLEANING-CARD`.
+- **La tarjeta no carga**: revisa la URL del recurso y recarga con Ctrl+F5. Abre la consola del navegador y busca `ROBOROCK-VACUUM-CARD`.
 - **No salen habitaciones**: mapea los segmentos del aspirador a Áreas en los ajustes de la entidad.
 - **Falta agua o ruta**: indica `mop_intensity_entity` y `mop_mode_entity`.
 - **Mapa equivocado**: indica `map_entity`.
 
 ## Contribuir
 
-Se aceptan incidencias y pull requests. Para añadir un idioma, añade un bloque de traducciones al diccionario `EN` del principio de `dist/ha-cards.js` y un caso en `_lang()`.
+Se aceptan incidencias y pull requests. Para añadir un idioma, añade un bloque de traducciones al diccionario `EN` del principio de `dist/roborock-vacuum-card.js` y un caso en `_lang()`.
 
 ## Licencia
 

@@ -1,10 +1,12 @@
 <p align="center">
-  <img src="logo.png" width="160" alt="Roborock Cleaning Card">
+  <img src="logo.png" width="160" alt="Roborock Vacuum Card">
 </p>
 
-# Roborock Cleaning Card
+# Roborock Vacuum Card
 
 [English](README.md) | [Español](README.es.md)
+
+> **Renamed in v1.1.0:** this repository was `acortesm/ha-cards` and the card was `custom:roborock-cleaning-card` (file `ha-cards.js`). The old card type still works. If you installed the card before the rename, see [Upgrading from ha-cards](#upgrading-from-ha-cards-v10x).
 
 A Lovelace card for Home Assistant to clean **Roborock rooms picked from your Home Assistant Areas**, with a confirmation before the robot starts. It uses only the **official Roborock integration**. No custom integration, no extra dependencies.
 
@@ -38,18 +40,27 @@ A Lovelace card for Home Assistant to clean **Roborock rooms picked from your Ho
 
 1. In Home Assistant open **HACS** (its store is called **Marketplace**).
 2. Open the three dots menu (top right) > **Custom repositories** (in some HACS versions the entry is called **Add from a GitHub link**).
-3. Repository: `https://github.com/acortesm/ha-cards`. Type (category): **Dashboard**. Click **Add**.
-4. Search for **Roborock Cleaning Card** in the HACS **Marketplace** (the HACS store) and click **Download**.
+3. Repository: `https://github.com/acortesm/ha-roborock-vacuum-card`. Type (category): **Dashboard**. Click **Add**.
+4. Search for **Roborock Vacuum Card** in the HACS **Marketplace** (the HACS store) and click **Download**.
 5. Reload the browser (Ctrl+F5). HACS adds the dashboard resource for you. If it does not, add it by hand (see below).
 
-When a new release is published (a new tag such as v1.0.4), HACS detects it and Home Assistant shows it under **Settings > Updates**. Press **Update**, then reload the browser (Ctrl+F5).
+When a new release is published (a new tag such as v1.1.0), HACS detects it and Home Assistant shows it under **Settings > Updates**. Press **Update**, then reload the browser (Ctrl+F5).
 
 ### Manual
 
-1. Download `ha-cards.js` from the [latest release](https://github.com/acortesm/ha-cards/releases/latest).
-2. Copy it to `/config/www/ha-cards.js`.
-3. **Settings > Dashboards > three dots > Resources** (turn on Advanced mode in your profile if you do not see it). Add the URL `/local/ha-cards.js` as a **JavaScript module**.
+1. Download `roborock-vacuum-card.js` from the [latest release](https://github.com/acortesm/ha-roborock-vacuum-card/releases/latest) (it is inside the `dist/` folder of the tag).
+2. Copy it to `/config/www/roborock-vacuum-card.js`.
+3. **Settings > Dashboards > three dots > Resources** (turn on Advanced mode in your profile if you do not see it). Add the URL `/local/roborock-vacuum-card.js` as a **JavaScript module**.
 4. Reload the browser (Ctrl+F5).
+
+### Upgrading from ha-cards (v1.0.x)
+
+The repository and the card were renamed in v1.1.0 (`ha-cards` to `ha-roborock-vacuum-card`, `roborock-cleaning-card` to `roborock-vacuum-card`). Nothing else changed.
+
+1. Update from **Settings > Updates** as usual. If HACS does not offer the update or shows the repository as unavailable: **HACS > three dots > Custom repositories**, remove `acortesm/ha-cards`, add `https://github.com/acortesm/ha-roborock-vacuum-card` (type **Dashboard**) and update.
+2. Reload the browser (Ctrl+F5). HACS updates the dashboard resource to `/hacsfiles/ha-roborock-vacuum-card/roborock-vacuum-card.js` by itself; if you added the resource by hand, change its URL.
+3. Cards with `type: custom:roborock-vacuum-card` keep working. Rename the type to `custom:roborock-vacuum-card` next time you edit the dashboard.
+4. The optional script `script.roborock_cleaning_card` keeps its name; nothing to change there.
 
 ## Match Home Assistant Areas to your Roborock rooms
 
@@ -68,7 +79,7 @@ If you rename or redraw rooms in the Roborock app, repeat step 3. The Area name 
 Add a card, choose **Manual**, and paste:
 
 ```yaml
-type: custom:roborock-cleaning-card
+type: custom:roborock-vacuum-card
 entity: vacuum.roborock_xxx
 ```
 
@@ -88,7 +99,7 @@ Replace the entity with your vacuum. When you add the card from the card picker,
 Example with every option:
 
 ```yaml
-type: custom:roborock-cleaning-card
+type: custom:roborock-vacuum-card
 entity: vacuum.roborock_xxx
 language: en
 map_entity: image.roborock_xxx_ground_floor
@@ -104,7 +115,7 @@ When you clean several rooms with different presets, the card runs them in batch
 1. **Settings > Automations & scenes > Scripts > + Add script** (bottom right). In the new script, open the three dots menu (top right) and choose **Edit in YAML**. Delete what is there and paste:
 
 ```yaml
-alias: Roborock Cleaning Card - batches
+alias: Roborock Vacuum Card - batches
 icon: mdi:robot-vacuum
 mode: single
 sequence:
@@ -168,6 +179,11 @@ The script does exactly what the card did in the browser: for each batch it sets
 - **Per room**: when you pick one or more rooms, each one shows in Settings with its own power, water and passes (they start from the global values and are saved).
 - Cleaning always asks for confirmation.
 
+## What's new in v1.1.0
+
+- The repository, the card file and the card type were renamed to `ha-roborock-vacuum-card` / `roborock-vacuum-card.js` / `custom:roborock-vacuum-card`. The old type `custom:roborock-cleaning-card` still works. See [Upgrading from ha-cards](#upgrading-from-ha-cards-v10x).
+- No functional changes since v1.0.4.
+
 ## What's new in v1.0.4
 
 - Per-room batches can run in Home Assistant instead of the browser: with the optional script above, they keep going with the phone locked or the page closed.
@@ -198,14 +214,14 @@ The script does exactly what the card did in the browser: for each batch it sets
 
 ## Troubleshooting
 
-- **The card does not load**: check the resource URL and reload with Ctrl+F5. Open the browser console and look for `ROBOROCK-CLEANING-CARD`.
+- **The card does not load**: check the resource URL and reload with Ctrl+F5. Open the browser console and look for `ROBOROCK-VACUUM-CARD`.
 - **No room tiles**: map the vacuum segments to Areas in the entity settings.
 - **Water or route missing**: set `mop_intensity_entity` and `mop_mode_entity`.
 - **Wrong map**: set `map_entity`.
 
 ## Contributing
 
-Issues and pull requests are welcome. To add a language, add a block of translations to the `EN`-style dictionary at the top of `dist/ha-cards.js` and a case in `_lang()`.
+Issues and pull requests are welcome. To add a language, add a block of translations to the `EN`-style dictionary at the top of `dist/roborock-vacuum-card.js` and a case in `_lang()`.
 
 ## License
 

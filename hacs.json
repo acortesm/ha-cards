@@ -1,4 +1,5 @@
 {
-  "name": "Roborock Cleaning Card",
+  "name": "Roborock Vacuum Card",
+  "filename": "roborock-vacuum-card.js",
   "render_readme": true
 }
